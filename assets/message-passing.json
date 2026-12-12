@@ -1,0 +1,128 @@
+{
+  "version": 1,
+  "title": "图上的共享权重",
+  "summary": "沿边索引核对两次传播中的参数共享、状态更新和图级读出。",
+  "modes": [
+    {
+      "id": "two",
+      "title": "两轮传播"
+    },
+    {
+      "id": "one",
+      "title": "一轮传播"
+    }
+  ],
+  "sources": [
+    {"id": "impl-graph", "title": "step · 状态更新", "detail": "随包模块的计算或绘图代码，行号对应下列文件摘要。", "file": "assets/figures/messages.js", "lines": [13, 27], "sha256": "e28a692b5a0993947f5b484384e8de4cc715a5a1dad2cf02871e53738e54e4e4"},
+    {"id": "impl-gather", "title": "gathered · 消息归约", "detail": "随包模块的计算或绘图代码，行号对应下列文件摘要。", "file": "assets/figures/messages.js", "lines": [13, 19], "sha256": "e28a692b5a0993947f5b484384e8de4cc715a5a1dad2cf02871e53738e54e4e4"},
+    {"id": "impl-source", "title": "source · 有向边构造", "detail": "随包模块的计算或绘图代码，行号对应下列文件摘要。", "file": "assets/figures/messages.js", "lines": [155, 178], "sha256": "e28a692b5a0993947f5b484384e8de4cc715a5a1dad2cf02871e53738e54e4e4"},
+    {
+      "id": "toy",
+      "title": "固定图输入",
+      "detail": "A—B—C。每条无向边展开成两个方向，忽略候选中的重复连接和自环。"
+    },
+    {
+      "id": "rule",
+      "title": "状态更新定义",
+      "detail": "每轮先汇总邻居的旧状态，再应用 ReLU(h + 0.5 × 邻居均值)。两轮参数相同，读出对三个节点取均值。"
+    }
+  ],
+  "views": [
+    {
+      "id": "network",
+      "title": "消息传递",
+      "summary": "每轮先用旧特征并行计算所有邻居均值，再统一更新。切换轮数可观察同一参数在不同状态上的作用。",
+      "focus": "first",
+      "nodes": [
+        {"id": "h0", "title": "节点特征 H⁰", "at": [0, 0], "shape": "[2, 4, 8]", "kind": "input", "note": "A 只能直接读取 B，B 可读取 A 和 C。", "source": "toy", "jump": "data/graph"},
+        {"id": "first", "title": "第一次传播", "at": [1, 0], "shape": "H¹ = [4, 6.5, 10]", "kind": "state", "note": "使用 H⁰ 产生三条新的节点特征，全部节点同时更新。", "source": "rule", "weight": "θ", "jump": "operator/mean1"},
+        {"id": "second", "title": "第二次传播", "at": [3, 0], "shape": "H² = [7.25, 10, 13.25]", "kind": "state", "note": "第二次读取 H¹。A 可以经 B 获得来自 C 的信息，两次使用同一个 θ。", "source": "rule", "weight": "θ", "modes": ["two"], "jump": "operator/mean2"},
+        {"id": "theta", "title": "共享参数 θ", "at": [2, 1], "shape": "[1, 0.5]", "kind": "weight", "note": "自身项乘以 1，邻居均值乘以 0.5。增加执行轮数时参数量仍为 2。", "source": "rule"},
+        {"id": "read1", "title": "图级均值", "at": [3, 0], "shape": "≈ 6.8333", "kind": "output", "note": "只读一次更新后的状态。", "source": "rule", "modes": ["one"], "formula": "(4 + 6.5 + 10) / 3"},
+        {"id": "read2", "title": "图级均值", "at": [4, 0], "shape": "≈ 10.1667", "kind": "output", "note": "按节点求均值得到图级输出。", "source": "rule", "modes": ["two"], "formula": "(7.25 + 10 + 13.25) / 3"}
+      ],
+      "edges": [
+        {"from": "h0", "to": "first", "kind": "flow"},
+        {"from": "first", "to": "second", "kind": "state"},
+        {"from": "theta", "to": "first", "kind": "condition", "via": [[1, 1]]},
+        {"from": "theta", "to": "second", "kind": "condition", "via": [[3, 1]]},
+        {"from": "first", "to": "read1", "kind": "flow"},
+        {"from": "second", "to": "read2", "kind": "flow"}
+      ]
+    },
+    {
+      "id": "data",
+      "title": "图数据",
+      "summary": "三台设备交换信息。沿边表看中心设备 B 在一次更新中能读取哪些邻居。",
+      "focus": "directed",
+      "nodes": [
+        {"id": "devices", "title": "设备记录", "at": [0, 0], "shape": "3 个节点", "kind": "input", "note": "记录各设备的顺序与标量特征。", "source": "toy", "formula": "A = 2，B = 4，C = 8"},
+        {"id": "raw", "title": "候选连接", "at": [0, 1], "shape": "4 条记录", "kind": "input", "note": "候选为 A–B、B–A、B–C、C–C。", "source": "toy"},
+        {"id": "filter", "title": "无向边清洗", "at": [1, 1], "shape": "2 条无向连接", "kind": "op", "note": "排除自环，合并方向相反的重复记录，避免 B 重复计入 A。", "source": "toy", "facts": [["做法", "先排除 C–C，将每对端点排序，按端点对去重。"], ["数量", "4 − 1 个自环 − 1 条重复 = 2。"], ["原因", "本例单独保留节点自身项。"]]},
+        {"id": "directed", "title": "双向展开", "at": [2, 1], "shape": "edge_index [2,4]", "kind": "op", "note": "为每条无向边生成两条有向边。第一行给消息源，第二行给接收者。", "source": "toy", "formula": "src = [A, B, B, C]\ndst = [B, A, C, B]"},
+        {"id": "features", "title": "初始特征 H⁰", "at": [2, 0], "shape": "3 × 1", "kind": "op", "note": "按 A、B、C 固定行序。", "source": "toy"},
+        {"id": "graph", "title": "一个图样本", "at": [3, 0], "shape": "3 节点 · 4 有向边", "kind": "output", "note": "两个方向的消息使用同一张边表。这是固定小图的前向演算。", "source": "toy", "jump": "network/h0"}
+      ],
+      "edges": [
+        {"from": "devices", "to": "features", "kind": "flow"},
+        {"from": "features", "to": "graph", "kind": "flow"},
+        {"from": "raw", "to": "filter", "kind": "flow"},
+        {"from": "filter", "to": "directed", "kind": "flow"},
+        {"from": "directed", "to": "graph", "kind": "condition", "via": [[3, 1]]}
+      ]
+    },
+    {
+      "id": "operator",
+      "title": "聚合与更新",
+      "summary": "从按边收集到按目标节点归约。点选邻居均值，再选择 A、B 或 C 核对一行计算。",
+      "focus": "mean1",
+      "nodes": [
+        {"id": "send1", "title": "按源节点收集", "at": [0, 0], "shape": "[2, 4, 4, 8]", "kind": "op", "note": "沿 A→B、B→A、B→C、C→B 收集旧特征。", "source": "toy"},
+        {"id": "mean1", "title": "邻居均值 · 首轮", "at": [1, 0], "shape": "[4, 5, 4]", "kind": "op", "note": "按目标节点求和并除以邻居数。点选目标查看贡献。", "source": "rule", "matrix": {"columns": ["消息源", "消息和", "度数", "均值"], "rows": [{"label": "A", "values": ["B", 4, 1, 4], "note": "A 只收到 B 的 4。"}, {"label": "B", "values": ["A、C", 10, 2, 5], "note": "B 收到 A 的 2 和 C 的 8，均值为 5。"}, {"label": "C", "values": ["B", 4, 1, 4], "note": "C 只收到 B 的 4。"}]}},
+        {"id": "own", "title": "原状态 H⁰", "at": [0, 1], "shape": "[2, 4, 8]", "kind": "input", "note": "自身项从上一轮状态取值，保留自身特征。", "source": "toy"},
+        {"id": "update1", "title": "加权与激活", "at": [2, 0], "shape": "[4, 6.5, 10]", "kind": "merge", "note": "用 θ 先加权、再求和并施加 ReLU。", "source": "rule", "formula": "H¹ = ReLU(H⁰ + 0.5 × m⁰)", "weight": "θ", "jump": "network/first"},
+        {"id": "mean2", "title": "重新收集与求均值", "at": [3, 0], "shape": "[6.5, 7, 6.5]", "kind": "op", "note": "沿用边表，重新按源节点读取 H¹ 后按目标求均值。", "source": "rule", "modes": ["two"], "matrix": {"columns": ["消息源", "消息和", "度数", "均值"], "rows": [{"label": "A", "values": ["B", 6.5, 1, 6.5], "note": "A 的邻居 B 已汇总 A 和 C。"}, {"label": "B", "values": ["A、C", 14, 2, 7], "note": "B 的两个邻居当前是 4 和 10。"}, {"label": "C", "values": ["B", 6.5, 1, 6.5], "note": "C 读取 B 的新值。"}]}},
+        {"id": "update2", "title": "再次加权与激活", "at": [4, 0], "shape": "[7.25, 10, 13.25]", "kind": "merge", "note": "拿 H¹ 的自身项与第二轮的邻居均值合流。", "source": "rule", "formula": "H² = ReLU(H¹ + 0.5 × m¹)", "weight": "θ", "jump": "network/second", "modes": ["two"]}
+      ],
+      "edges": [
+        {"from": "send1", "to": "mean1", "kind": "flow"},
+        {"from": "mean1", "to": "update1", "kind": "flow"},
+        {"from": "own", "to": "send1", "kind": "flow"},
+        {"from": "own", "to": "update1", "kind": "skip", "via": [[1.5, 1], [1.5, 0.5], [2, 0.5]]},
+        {"from": "update1", "to": "mean2", "kind": "state"},
+        {"from": "mean2", "to": "update2", "kind": "flow"},
+        {"from": "update1", "to": "update2", "kind": "skip", "via": [[2.5, 0.5], [4, 0.5]]}
+      ]
+    }
+  ],
+  "review": {"entry": "messages.js / step(old)", "revision": "SHA-256 e28a692b5a09", "scope": "固定图输入 · 逐边聚合复算"},
+  "atlas": {
+    "sourceBySheet": {"graph": "impl-graph", "gather": "impl-gather", "source": "impl-source"},
+    "renderer": "messages",
+    "values": [
+      2,
+      4,
+      8
+    ],
+    "edges": [
+      [
+        0,
+        1
+      ],
+      [
+        1,
+        0
+      ],
+      [
+        1,
+        2
+      ],
+      [
+        2,
+        1
+      ]
+    ],
+    "self": 1,
+    "neighbor": 0.5
+  }
+}

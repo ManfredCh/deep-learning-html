@@ -1,0 +1,226 @@
+{
+  "version": 1,
+  "title": "像素分割与跳连",
+  "summary": "单级 U-Net 的输入、跨尺度跳连和解码路径。按层核对通道、参数量与像素归约。",
+  "modes": [
+    {
+      "id": "train",
+      "title": "训练"
+    },
+    {
+      "id": "infer",
+      "title": "验证推理"
+    }
+  ],
+  "sources": [
+    {"id": "impl-unet", "title": "steps · 编解码路径", "detail": "随包模块的计算或绘图代码，行号对应下列文件摘要。", "file": "assets/figures/segmentation.js", "lines": [3, 8], "sha256": "3ca9315ea7a67947e8053561e647b8c26f9a74b65c80dfa5ab25e389bc98d98c"},
+    {"id": "impl-kernel", "title": "multiply · 卷积窗口", "detail": "随包模块的计算或绘图代码，行号对应下列文件摘要。", "file": "assets/figures/segmentation.js", "lines": [25, 34], "sha256": "3ca9315ea7a67947e8053561e647b8c26f9a74b65c80dfa5ab25e389bc98d98c"},
+    {"id": "impl-data", "title": "data · 筛选计数口径", "detail": "随包模块的计算或绘图代码，行号对应下列文件摘要。", "file": "assets/figures/segmentation.js", "lines": [180, 200], "sha256": "3ca9315ea7a67947e8053561e647b8c26f9a74b65c80dfa5ab25e389bc98d98c"},
+    {"id": "impl-objective", "title": "objective · 逐像素归约", "detail": "随包模块的计算或绘图代码，行号对应下列文件摘要。", "file": "assets/figures/segmentation.js", "lines": [222, 230], "sha256": "3ca9315ea7a67947e8053561e647b8c26f9a74b65c80dfa5ab25e389bc98d98c"},
+    {
+      "id": "dataset",
+      "title": "合成数据设定",
+      "detail": "候选 960 对，先检查尺寸和标签，再去重和按场景划分。数量用于筛选计数回归。"
+    },
+    {
+      "id": "net",
+      "title": "网络结构配置",
+      "detail": "NCHW 布局。卷积核按输出通道、输入通道、高、宽存储。单级编码和解码各保留 64 × 64 的高分辨率特征。"
+    },
+    {
+      "id": "train",
+      "title": "训练预算配置",
+      "detail": "单卡批量 8，无梯度累积，训练集每轮只遍历一次。验证指标在全部验证图像上汇总。"
+    },
+    {
+      "id": "calc",
+      "title": "手工复算",
+      "detail": "局部数值来自固定输入。逐项相乘并求和，再加偏置和执行 ReLU。"
+    }
+  ],
+  "views": [
+    {
+      "id": "data",
+      "title": "数据与筛选",
+      "summary": "跟随一对灰度图和像素标签，从原始候选走到模型输入。点选两个排除分支可以查看判定方法。",
+      "focus": "unique",
+      "nodes": [
+        {"id": "raw", "title": "图像与标签", "at": [0, 0], "shape": "960 对", "kind": "input", "note": "用同一随机种子构造几何形状图及其前景掩码。样本单位为一对图与标签。", "source": "dataset", "facts": [["来源", "合成测试数据，单通道图像，二分类像素标签。"], ["计数", "候选对数与独立样本数分别统计。"]]},
+        {"id": "valid", "title": "尺寸与标签检查", "at": [1, 0], "shape": "948 对", "kind": "op", "note": "先验证能否解码、尺寸是否匹配，再检查前景掩码的取值。", "source": "dataset", "facts": [["标准", "图和标签都为 64 × 64，标签值只允许 0 或 1。"], ["做法", "逐对读取后做像素取值检查，登记首个排除原因。"], ["原因", "避免错配或非法类别进入逐像素交叉熵。"]]},
+        {"id": "bad", "title": "排除错配", "at": [1, 1], "shape": "12 对", "kind": "output", "note": "这 12 对的标签尺寸与图像不同，排除后再开始去重。", "source": "dataset"},
+        {"id": "unique", "title": "去重", "at": [2, 0], "shape": "900 对", "kind": "op", "note": "比较解码图像和标签的联合内容摘要，同一内容只保留一个样本。", "source": "dataset", "formula": "960 − 12 − 48 = 900", "facts": [["标准", "两张解码数组均相同才视为重复。"], ["做法", "按内容摘要分组，同组保留最小样本编号。"], ["原因", "避免重复曝光以及训练、验证之间的内容泄漏。"]]},
+        {"id": "dupe", "title": "排除重复", "at": [2, 1], "shape": "48 对", "kind": "output", "note": "按有效候选计数。重复率为 48 / 948，约 5.06%。", "source": "dataset"},
+        {"id": "split", "title": "按场景划分", "at": [3, 0], "shape": "800 训练 / 100 验证", "kind": "op", "note": "同一合成场景的不同版本进入同一集合。先固定划分，再对训练集做在线增强。", "source": "dataset", "facts": [["例子", "训练样本 S042 保持图像和标签的空间对应。"], ["计数", "800 + 100 = 900 个独立样本。"]]},
+        {"id": "aug", "title": "同步增强", "at": [4, 0], "shape": "800 对 / 轮", "kind": "op", "note": "以 0.5 概率一起水平翻转图像和标签。增强不增加独立样本数。", "source": "dataset", "modes": ["train"]},
+        {"id": "eval", "title": "验证预处理", "at": [4, 0], "shape": "100 对", "kind": "op", "note": "沿固定顺序读取验证样本，保留原始像素位置。", "source": "dataset", "modes": ["infer"]},
+        {"id": "batch", "title": "归一化与组批", "at": [4, 1], "shape": "B × 1 × 64 × 64", "kind": "output", "note": "图像除以 255，标签保持整数类别，按 NCHW 排列图像。", "source": "dataset", "formula": "X = float(image) / 255", "jump": "network/x"}
+      ],
+      "edges": [
+        {"from": "raw", "to": "valid", "kind": "flow"},
+        {"from": "valid", "to": "unique", "kind": "flow"},
+        {"from": "unique", "to": "split", "kind": "flow"},
+        {"from": "valid", "to": "bad", "kind": "flow"},
+        {"from": "unique", "to": "dupe", "kind": "flow"},
+        {"from": "split", "to": "aug", "kind": "flow"},
+        {"from": "aug", "to": "batch", "kind": "flow"},
+        {"from": "split", "to": "eval", "kind": "flow"},
+        {"from": "eval", "to": "batch", "kind": "flow"}
+      ]
+    },
+    {
+      "id": "network",
+      "title": "网络架构",
+      "summary": "编码器保留细节，低分辨率分支扩大感受野。两路在同一空间网格上按通道拼接。",
+      "focus": "concat",
+      "nodes": [
+        {"id": "x", "title": "灰度输入 X", "at": [0, 0], "shape": "B × 1 × 64 × 64", "kind": "input", "note": "B 表示批内图像数。训练和预测都使用归一化的灰度图。", "source": "net", "jump": "data/batch"},
+        {"id": "encoder", "title": "编码卷积 E", "at": [1, 0], "shape": "B × 8 × 64 × 64", "kind": "op", "note": "3×3 卷积，步长 1，补边 1。ReLU 输出同时送往跳连和下采样。", "source": "net", "formula": "E = ReLU(Conv₃ₓ₃(X))", "jump": "kernel/product", "facts": [["卷积权重", "8 × 1 × 3 × 3，另有 8 个偏置。"]]},
+        {"id": "down", "title": "最大池化", "at": [1, 1], "shape": "B × 8 × 32 × 32", "kind": "op", "note": "每个 2×2 区域保留最大值，步长为 2。", "source": "net"},
+        {"id": "mid", "title": "低分辨率卷积", "at": [2, 1], "shape": "B × 16 × 32 × 32", "kind": "op", "note": "3×3 卷积将 8 通道投影为 16 通道，之后接 ReLU。", "source": "net"},
+        {"id": "up", "title": "最近邻上采样 U", "at": [3, 1], "shape": "B × 16 × 64 × 64", "kind": "op", "note": "空间边长放大两倍，16 个通道各自插值。", "source": "net"},
+        {"id": "concat", "title": "跳连拼接", "at": [3, 0], "shape": "B × 24 × 64 × 64", "kind": "merge", "note": "编码器保留原始分辨率，深分支补充更大范围的信息。两路对准后可以把每个像素的特征并排交给解码器。", "source": "net", "formula": "C = cat([E, U], dim=1)", "facts": [["空间对齐", "E 和 U 都是 64 × 64。"], ["通道顺序", "前 8 维来自 E，后 16 维来自 U，合计 24 维。"]]},
+        {"id": "decode", "title": "解码卷积", "at": [4, 0], "shape": "B × 8 × 64 × 64", "kind": "op", "note": "3×3 卷积混合全部 24 个通道并接 ReLU。", "source": "net"},
+        {"id": "logits", "title": "像素分类头", "at": [5, 0], "shape": "B × 2 × 64 × 64", "kind": "op", "note": "1×1 卷积输出各像素的背景与前景 logits。", "source": "net"},
+        {"id": "label", "title": "目标掩码 Y", "at": [4, 1], "shape": "B × 64 × 64", "kind": "input", "note": "标签是 0 或 1 的整数，训练时直接传给交叉熵。", "source": "dataset", "modes": ["train"]},
+        {"id": "loss", "title": "像素交叉熵", "at": [5, 1], "shape": "标量", "kind": "output", "note": "对全部批次和像素取均值。每个像素只监督一个类别。", "source": "train", "modes": ["train"], "jump": "update/loss"},
+        {"id": "predict", "title": "像素类别", "at": [5, 1], "shape": "B × 64 × 64", "kind": "output", "note": "沿类别轴取最大值所在位置，得到与输入图同尺寸的预测。", "source": "net", "formula": "ŷ = argmax(logits, dim=1)", "modes": ["infer"], "jump": "validation/pred"}
+      ],
+      "edges": [
+        {"from": "x", "to": "encoder", "kind": "flow"},
+        {"from": "encoder", "to": "down", "kind": "flow"},
+        {"from": "down", "to": "mid", "kind": "flow"},
+        {"from": "mid", "to": "up", "kind": "flow"},
+        {"from": "up", "to": "concat", "kind": "flow"},
+        {"from": "concat", "to": "decode", "kind": "flow"},
+        {"from": "decode", "to": "logits", "kind": "flow"},
+        {"from": "encoder", "to": "concat", "kind": "skip"},
+        {"from": "label", "to": "loss", "kind": "condition"},
+        {"from": "logits", "to": "loss", "kind": "flow"},
+        {"from": "logits", "to": "predict", "kind": "flow"}
+      ]
+    },
+    {
+      "id": "kernel",
+      "title": "卷积算子",
+      "summary": "固定一个内部像素和一个输出通道。按行查看 3×3 窗口怎样产生一个输出值。",
+      "focus": "product",
+      "nodes": [
+        {"id": "window", "title": "局部窗口 Xᵢⱼ", "at": [0, 0], "shape": "1 × 3 × 3", "kind": "input", "note": "用同一通道内相邻九个像素计算这个输出位置。", "source": "calc", "formula": "[0  1  1]\n[0  0  1]\n[0  1  1]"},
+        {"id": "weight", "title": "固定卷积核 K", "at": [0, 1], "shape": "1 × 3 × 3", "kind": "weight", "note": "取 8 个输出通道中的一个。核对齐后逐元素相乘。", "source": "calc", "formula": "[−1  0  1]\n[−2  0  2]\n[−1  0  1]"},
+        {"id": "product", "title": "逐项相乘", "at": [1, 0], "shape": "3 × 3", "kind": "merge", "note": "切换下表中的行，检查单行对输出的贡献。", "source": "calc", "formula": "P = Xᵢⱼ ⊙ K", "matrix": {"columns": ["左", "中", "右", "行和"], "rows": [{"label": "上行", "values": [0, 0, 1, 1], "note": "0 × (−1) + 1 × 0 + 1 × 1 = 1"}, {"label": "中行", "values": [0, 0, 2, 2], "note": "0 × (−2) + 0 × 0 + 1 × 2 = 2"}, {"label": "下行", "values": [0, 0, 1, 1], "note": "0 × (−1) + 1 × 0 + 1 × 1 = 1"}]}},
+        {"id": "sum", "title": "求和", "at": [2, 0], "shape": "4", "kind": "op", "note": "把三个行和累加。", "source": "calc", "formula": "1 + 2 + 1 = 4"},
+        {"id": "bias", "title": "通道偏置", "at": [3, 1], "shape": "−1", "kind": "weight", "note": "同一输出通道的空间位置共用一个偏置。", "source": "calc"},
+        {"id": "add", "title": "加偏置", "at": [3, 0], "shape": "3", "kind": "merge", "note": "偏置位于激活之前。", "source": "calc", "formula": "4 + (−1) = 3"},
+        {"id": "relu", "title": "ReLU", "at": [4, 0], "shape": "E[b,c,i,j] = 3", "kind": "output", "note": "将负值截到零。在所有像素和通道上重复相同操作得到 E。", "source": "calc", "formula": "max(0, 3) = 3", "jump": "network/encoder"}
+      ],
+      "edges": [
+        {"from": "window", "to": "product", "kind": "flow"},
+        {"from": "product", "to": "sum", "kind": "flow"},
+        {"from": "sum", "to": "add", "kind": "flow"},
+        {"from": "add", "to": "relu", "kind": "flow"},
+        {"from": "weight", "to": "product", "kind": "condition", "via": [[1, 1]]},
+        {"from": "bias", "to": "add", "kind": "condition"}
+      ]
+    },
+    {
+      "id": "update",
+      "title": "训练与轮次",
+      "summary": "按固定训练池和无放回抽样配置，跟踪一个 batch 到一次参数更新。",
+      "focus": "step",
+      "nodes": [
+        {"id": "loss", "title": "像素交叉熵", "at": [0, 0], "shape": "标量", "kind": "input", "note": "先对类别做 log-softmax，再取每个目标类别的负对数概率并平均。", "source": "train", "formula": "L = −mean(log p[Y])", "jump": "network/loss"},
+        {"id": "grad", "title": "梯度反传", "at": [1, 0], "shape": "∂L / ∂θ", "kind": "op", "note": "来自跳连与池化分支的梯度在编码器汇合。", "source": "train"},
+        {"id": "step", "title": "Adam 更新", "at": [2, 0], "shape": "每轮 100 次", "kind": "state", "note": "单卡、每批 8 个样本，累计 1 个微批后更新。设定训练 5 轮。", "source": "train", "formula": "800 / 8 = 100 次更新 / 轮", "facts": [["独立样本", "每轮覆盖 800 对训练样本，验证集独立。"], ["计划曝光", "5 × 800 = 4,000 对次。"], ["更新预算", "5 × 100 = 500 步，例子未运行训练。"]]},
+        {"id": "next", "title": "下一批前向", "at": [3, 0], "shape": "θₜ₊₁", "kind": "output", "note": "下一批使用更新后的卷积权重。", "source": "train", "jump": "network/encoder"}
+      ],
+      "edges": [
+        {"from": "loss", "to": "grad", "kind": "flow"},
+        {"from": "grad", "to": "step", "kind": "flow"},
+        {"from": "step", "to": "next", "kind": "state"}
+      ],
+      "modes": [
+        "train"
+      ]
+    },
+    {
+      "id": "validation",
+      "title": "验证口径",
+      "summary": "冻结模型，汇总 100 对独立验证样本的前景计数，再计算一个全局 IoU。",
+      "focus": "iou",
+      "nodes": [
+        {"id": "pred", "title": "预测类别", "at": [0, 0], "shape": "B × 64 × 64", "kind": "input", "note": "分类头输出经 argmax 得到前景区域。", "source": "net", "jump": "network/predict"},
+        {"id": "truth", "title": "验证标签", "at": [0, 1], "shape": "B × 64 × 64", "kind": "input", "note": "仅用于核算指标，不作为预测时的模型输入。", "source": "dataset"},
+        {"id": "count", "title": "像素计数", "at": [1, 0], "shape": "TP / FP / FN", "kind": "merge", "note": "累加全验证集的前景真阳性、假阳性和假阴性像素数。", "source": "train"},
+        {"id": "iou", "title": "前景 IoU", "at": [2, 0], "shape": "一个比值", "kind": "output", "note": "分母为零时记录未定义。全验证集分数未采集。", "source": "train", "formula": "IoU = TP / (TP + FP + FN)"}
+      ],
+      "edges": [
+        {"from": "pred", "to": "count", "kind": "flow"},
+        {"from": "count", "to": "iou", "kind": "flow"},
+        {"from": "truth", "to": "count", "kind": "condition", "via": [[1, 1]]}
+      ],
+      "modes": [
+        "infer"
+      ]
+    }
+  ],
+  "review": {"entry": "segmentation.js / page(panel, state)", "revision": "SHA-256 3ca9315ea7a6", "scope": "合成回归输入 · 结构核对与局部运算"},
+  "atlas": {
+    "sourceBySheet": {"unet": "impl-unet", "kernel": "impl-kernel", "data": "impl-data", "objective": "impl-objective"},
+    "renderer": "segmentation",
+    "image": [
+      [
+        0,
+        0,
+        1,
+        1,
+        1
+      ],
+      [
+        0,
+        0,
+        1,
+        1,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        1,
+        0
+      ],
+      [
+        0,
+        0,
+        1,
+        1,
+        0
+      ],
+      [
+        0,
+        1,
+        1,
+        0,
+        0
+      ]
+    ],
+    "kernel": [
+      [
+        -1,
+        0,
+        1
+      ],
+      [
+        -2,
+        0,
+        2
+      ],
+      [
+        -1,
+        0,
+        1
+      ]
+    ],
+    "bias": -1
+  }
+}

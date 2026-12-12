@@ -1,0 +1,4 @@
+interface:
+  display_name: "深度学习实现审阅"
+  short_description: "从项目源码、配置和运行记录生成可逐层核查数据与算子的交互式 HTML"
+  default_prompt: "使用 $deep-learning-html，根据项目实际入口、配置和运行记录生成单文件实现审阅页，把数据、逐层接线、算子中间量和实验结论关联到可核查的来源。"

@@ -1,0 +1,975 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; media-src data:; base-uri 'none'; form-action 'none'">
+<title>深度学习图解</title>
+<style>
+:root{--ink:#172e3d;--faint:#506675;--line:#ccdadf;--green:#08645d;--paper:#fff;--wash:#eff5f4;--mono:ui-monospace,"SFMono-Regular",Consolas,"Liberation Mono",monospace}
+*{box-sizing:border-box}
+body{margin:0;color:var(--ink);background:#f6f8f8;font:16px/1.6 system-ui,"PingFang SC","Microsoft YaHei",sans-serif}
+main{margin:auto;max-width:1340px;padding:30px 34px 45px}
+h1,h2,h3,p{margin:0}
+h1{font-size:clamp(24px,2.5vw,34px);line-height:1.28;letter-spacing:-.025em}
+h2{font-size:22px;line-height:1.45}
+h3{font-size:16px}
+p{color:var(--faint)}
+button,select{font:inherit;color:inherit;border:1px solid var(--line);background:white;border-radius:7px;font-size:14px;min-height:36px;padding:6px 12px;cursor:pointer}
+button:hover,select:hover{border-color:var(--green);color:var(--green)}
+button[aria-pressed="true"]{background:var(--green);color:white;border-color:var(--green)}
+:focus-visible{outline:3px solid #c68022;outline-offset:3px}
+[hidden]{display:none!important}
+header,.bar,.tools,.controls,.chips,.detail-top,.row,.map-footer{display:flex;align-items:center;flex-wrap:wrap;gap:10px}
+header,.bar,.detail-top,.map-footer{justify-content:space-between}
+header{align-items:flex-start;gap:14px}
+.intro{max-width:850px;flex:1 1 530px}
+#summary{max-width:78ch;margin-top:6px;font-size:15px}
+#modes{padding:4px;border-radius:10px;background:#e4ecec;gap:3px}
+#modes button{background:transparent;border:1px solid transparent}
+#modes button[aria-pressed=true]{background:white;border-color:#bdd1d0;box-shadow:0 1px 2px #153f4510;color:#075751;font-weight:660}
+nav{display:flex;gap:22px;overflow-x:auto;margin:18px 0 20px;border-bottom:1px solid var(--line)}
+nav button,nav button[aria-pressed=true]{color:var(--faint);border:0;border-radius:0;background:none;white-space:nowrap;font-size:16px;padding:9px 1px 10px}
+nav button[aria-pressed=true]{color:var(--green);box-shadow:inset 0 -3px var(--green);font-weight:700}
+.bar{margin-bottom:13px;align-items:flex-start}
+#description{flex:1 1 540px;font-size:16px;max-width:75ch}
+.controls{gap:8px;max-width:100%}
+.controls select{max-width:min(310px,100%)}
+.board{border-radius:12px;border:1px solid var(--line);background:var(--paper);overflow:hidden}
+#canvas{overflow:auto;max-height:65vh;min-height:140px;background-image:radial-gradient(circle,#d7e2e4 .75px,transparent 1px);background-size:17px 17px;scrollbar-color:#b4c7cb transparent}
+#canvas svg{display:block;margin:auto}
+.map-footer{padding:9px 15px;border-top:1px solid #e2eaec;gap:5px 16px;font-size:13px;color:var(--faint)}
+#legend{display:flex;gap:8px 14px;flex-wrap:wrap}
+.key{display:inline-flex;align-items:center;gap:6px}
+.key i{width:22px;border-top:2px solid}
+.vertex{cursor:pointer;outline:none}
+.vertex .box{stroke-width:1.3}
+.vertex:hover .box,.vertex:focus-visible .box{stroke:#136393;stroke-width:2.5}
+.vertex[aria-pressed=true] .box{stroke:#0c605a;stroke-width:2.6}
+.vertex:focus-visible .halo{stroke:#c68022;stroke-width:3}
+.vertex text{pointer-events:none;fill:var(--ink);font-size:15px;font-weight:650}
+.vertex .type,.vertex .ident{font-size:12px;font-weight:575}
+.vertex .shape{font:13px var(--mono);fill:#2f4b5c}
+.wire{stroke-linecap:round;stroke-linejoin:round;fill:none;stroke-width:1.8}
+.muted{opacity:.20}
+.inspector{display:grid;grid-template-columns:minmax(0,1.28fr) minmax(0,1fr);gap:24px;padding:22px 2px}
+.inspector>div{min-width:0}
+#role{font-size:13px;color:var(--green);font-weight:650}
+#note{margin:9px 0 12px;color:#324c5d}
+#formula{white-space:pre-wrap;border-radius:8px;margin:12px 0;padding:12px 15px;background:#e8f1ef;color:#104c48;font:15px/1.6 var(--mono);overflow-wrap:anywhere}
+#facts{margin-top:12px}
+.fact{display:grid;grid-template-columns:minmax(72px,auto) 1fr;gap:16px;border-top:1px solid #d7e3e5;padding:8px 0;font-size:15px}
+.fact b{color:#3e5968;font-weight:600}
+#jump{background:#0c655f;color:white;border-color:#0c655f}
+#jump:hover{background:#084e49}
+.row{align-items:baseline;margin:5px 0 12px}
+.row .caption{font-size:14px;color:var(--faint);min-width:58px}
+.chips{gap:6px;flex:1}
+.chips button{min-height:32px;font-size:14px;padding:4px 10px}
+.source{border-left:3px solid #93b8b2;padding-left:13px;margin-top:17px;overflow-wrap:anywhere}
+#source-title{font-weight:620;font-size:14px}
+#source-detail{font-size:14px;white-space:pre-wrap;margin-top:4px}
+#matrix{overflow:auto;margin:10px 0}
+table{border-collapse:collapse;width:100%;font:14px/1.5 var(--mono);white-space:nowrap}
+th,td{font-weight:450;text-align:center;padding:5px 10px;border-bottom:1px solid var(--line)}
+thead th{background:#edf3f4;font:14px system-ui}
+td.active{background:#e1f1ee;color:#174d4b;font-weight:700}
+#matrix-note{font-size:15px;color:#194c48}
+@media(max-width:760px){main{padding:18px 14px 32px}header,.bar{gap:10px}#summary{font-size:14px}.intro{flex-basis:100%}nav{margin:15px 0 14px;gap:16px}nav button{font-size:15px}.inspector{grid-template-columns:1fr;gap:8px}#canvas{max-height:56vh}.map-footer{padding:8px 10px}.controls select{max-width:62vw}.detail-top{align-items:baseline}.fact{gap:10px}.fact span{overflow-wrap:anywhere}h2{font-size:20px}}
+@media print{main{padding:0}#canvas{overflow:visible;max-height:none}#canvas svg{width:100%;height:auto}.controls,#jump,nav button[aria-pressed=false],#modes button[aria-pressed=false]{display:none}.board,.inspector{break-inside:avoid}}
+body.atlas-page{background:#f4f7f8}
+body.atlas-page main{max-width:1350px;padding-top:21px}
+body.atlas-page h1{font-size:clamp(24px,2.4vw,31px)}
+body.atlas-page #summary{max-width:none;font-size:14px;line-height:1.7}
+#sheet-tabs{margin:13px 0 12px;gap:22px}
+#sheet-tabs button:last-child{margin-left:auto}
+#sheet-tabs button{font-weight:560;font-size:15px}
+#sheet-tabs button[aria-pressed=true]{font-weight:720}
+#sheet-controls{display:flex;gap:10px 18px;align-items:center;flex-wrap:wrap;margin:10px 0 13px}
+#sheet-controls label{display:inline-flex;align-items:center;gap:7px;font-size:14px;color:#506675;max-width:100%}
+#sheet-controls select{padding:4px 8px;min-height:32px;color:var(--ink);font-size:14px;max-width:100%}
+#sheet-controls #position{color:var(--green);margin-left:auto;font-size:14px;font-weight:650}
+#sheet-scroll{overflow-x:auto;border-radius:10px;background:#fff;border:1px solid #cbd9e0}
+#sheet-scroll svg{display:block;min-width:1000px;width:100%;height:auto;margin:auto}
+#sheet-scroll[data-scale="fit"] svg{min-width:0}
+#sheet-scroll[data-scale="zoom"] svg{min-width:1500px;width:140%}
+#sheet-caption{margin:11px 3px 3px;font-size:14px;max-width:100ch;line-height:1.75}
+#sheet-caption b{color:#193c57}
+#sheet-caption code{font-family:var(--mono)}
+#sheet-credit{font-size:13px;line-height:1.65;margin:14px 3px 0;color:#506675}
+#sheet-credit summary{cursor:pointer;width:max-content;font-weight:600;color:#1c526b}
+#sheet-credit pre{font:13px/1.65 var(--mono);white-space:pre-wrap;overflow-wrap:anywhere}
+#review-meta{margin:10px 0;display:flex;gap:5px 20px;flex-wrap:wrap;font-size:13px;color:var(--faint);overflow-wrap:anywhere}
+#review-meta strong{padding-right:7px;color:#193c57}
+.proof{margin:9px 0 12px;overflow-wrap:anywhere;font-size:14px}
+.proof summary{cursor:pointer;color:#075751;font-weight:600}
+.proof pre{max-height:330px;background:#eff4f6;padding:12px 14px;overflow:auto;color:var(--ink);font:13px/1.6 var(--mono)}
+.proof .digest{font:12px/1.6 var(--mono);color:#496476}
+.sheet text{font:14px system-ui,"PingFang SC","Microsoft YaHei",sans-serif;fill:#1d3b4c;pointer-events:none}
+.sheet .heading{font-size:18px;font-weight:740;fill:#15384d}
+.sheet .label{font-size:14px;font-weight:650}
+.sheet .small{font-size:12px;fill:#466274}
+.sheet .tag{font-size:12px;font-weight:650;fill:#355568}
+.sheet .code{font:13px var(--mono);fill:#244961;font-variant-numeric:tabular-nums}
+.sheet .number{font:12px var(--mono);font-variant-numeric:tabular-nums}
+.sheet .major{font-size:21px;font-weight:730}
+.sheet .hot{cursor:pointer;outline:none}
+.sheet .hot:hover .surface,.sheet .hot:focus-visible .surface{stroke:#0b625e;stroke-width:2.2}
+.sheet .hot:focus-visible{outline:2px solid #c58027;outline-offset:3px}
+.sheet path.edge{fill:none;stroke-width:1.55;stroke-linejoin:round;stroke-linecap:round}
+#sheet-hint{display:none}
+@media(max-width:1060px){
+  body.atlas-page main{padding:15px 12px 30px}
+  #sheet-tabs{gap:15px}
+  #sheet-controls{gap:8px 11px}
+  #sheet-controls #position{margin-left:0}
+  #sheet-hint{display:block;margin:0 0 7px;font-size:13px}
+  #sheet-scroll svg{min-width:980px}
+}
+@media print{#sheet-scroll{overflow:visible}#sheet-scroll[data-scale] svg{width:100%;min-width:0}#sheet-hint{display:none}#sheet-controls{break-after:avoid}}
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <div class="intro"><h1 id="title"></h1><p id="summary"></p></div>
+    <div id="modes" class="tools" role="group" aria-label="运行方式"></div>
+  </header>
+  <div id="review-meta" hidden></div>
+  <nav id="sheet-tabs" aria-label="逐层图与算子特写" hidden></nav>
+  <section id="sheet" hidden>
+    <div id="sheet-controls"></div>
+    <p id="sheet-hint">左右滑动查看整张接线图</p>
+    <div id="sheet-scroll" tabindex="0" aria-label="可交互计算图"></div>
+    <p id="sheet-caption" aria-live="polite"></p>
+    <details class="proof" id="sheet-proof" hidden></details>
+    <details id="sheet-credit"><summary>计算约定与复算依据</summary><pre id="sheet-credit-text"></pre></details>
+  </section>
+  <div id="reference">
+  <nav id="views" aria-label="图解视图"></nav>
+  <div class="bar">
+    <p id="description"></p>
+    <div class="controls">
+      <select id="locator" aria-label="定位节点"></select>
+      <button id="trace" type="button" aria-pressed="false">追踪上游</button>
+    </div>
+  </div>
+  <section class="board" aria-label="计算线路">
+    <div id="canvas" tabindex="0" role="region" aria-label="图内节点可点击，宽图可横滑"></div>
+    <div class="map-footer"><div id="legend"></div><span id="guide"></span></div>
+  </section>
+  <section class="inspector" aria-label="节点说明">
+    <div>
+      <div id="role"></div>
+      <div class="detail-top"><h2 id="name" aria-live="polite"></h2><button id="jump" type="button"></button></div>
+      <p id="note"></p>
+      <div id="formula"></div>
+      <div id="matrix"></div>
+      <p id="matrix-note"></p>
+      <div id="facts"></div>
+    </div>
+    <div>
+      <div id="neighbors"></div>
+      <div class="source"><div id="source-title"></div><p id="source-detail"></p>
+        <details class="proof" id="node-proof" hidden></details>
+      </div>
+    </div>
+  </section>
+  </div>
+</main>
+<script id="guide-data" type="application/json">{"version":1,"title":"像素分割与跳连","summary":"单级 U-Net 的输入、跨尺度跳连和解码路径。按层核对通道、参数量与像素归约。","modes":[{"id":"train","title":"训练"},{"id":"infer","title":"验证推理"}],"sources":[{"id":"impl-unet","title":"steps · 编解码路径","detail":"随包模块的计算或绘图代码，行号对应下列文件摘要。","file":"assets/figures/segmentation.js","lines":[3,8],"sha256":"3ca9315ea7a67947e8053561e647b8c26f9a74b65c80dfa5ab25e389bc98d98c","excerpt":["  const train=params.mode!=='infer';","  const steps=[","    ['encoder','编码卷积',1,8,3,64],['down','最大池化'],['mid','低分辨率卷积',8,16,3,32],","    ['up','最近邻上采样'],['concat','跳连拼接'],['decode','解码卷积',24,8,3,64],","    ['logits','像素分类头',8,2,1,64],[train?'loss':'predict',train?'交叉熵':'像素类别']","  ];"]},{"id":"impl-kernel","title":"multiply · 卷积窗口","detail":"随包模块的计算或绘图代码，行号对应下列文件摘要。","file":"assets/figures/segmentation.js","lines":[25,34],"sha256":"3ca9315ea7a67947e8053561e647b8c26f9a74b65c80dfa5ab25e389bc98d98c","excerpt":["    const [id,name,cin,cout,kernel,side]=layer;","    const r=+state.rowAt,c=+state.colAt;","    const {image,kernel:kernelWeights,bias}=spec;","    const flipped=train \u0026\u0026 state.flip==='yes';","    const crop=(a,b)=\u003eimage.slice(a,a+3).map(row=\u003erow.slice(b,b+3));","    const multiply=(a,b)=\u003ecrop(a,b).map((row,y)=\u003erow.map((v,x)=\u003ev*kernelWeights[y][x]));","    const sum=values=\u003evalues.reduce((total,v)=\u003etotal+v,0);","    const totals=multiply(r,c).map(sum);","    const pre=sum(totals)+bias;","    const result=[0,1,2].map(a=\u003e[0,1,2].map(b=\u003eMath.max(0,sum(multiply(a,b).flat())+bias)));"]},{"id":"impl-data","title":"data · 筛选计数口径","detail":"随包模块的计算或绘图代码，行号对应下列文件摘要。","file":"assets/figures/segmentation.js","lines":[180,200],"sha256":"3ca9315ea7a67947e8053561e647b8c26f9a74b65c80dfa5ab25e389bc98d98c","excerpt":["    function data(p) {","      const {text,grid,wire,op,box,region}=p;","      region(14,12,1172,333,'从候选到独立样本','固定输入 · 串行执行，每对样本只记首个排除原因');","      const stages=[['候选图像与标签','960 对'],['尺寸与类别有效','948 对'],['内容去重后','900 对'],['按场景划分','训练 800 · 验证 100']];","      stages.forEach(([title,count],idx)=\u003e{","        const x=44+283*idx;","        op(x,82,220,49,title,count,idx===3?'k':'base');","        if (idx) wire([[x-63,106],[x-1,106]]);","      });","      const reasons=[['移除 12 对 · 1.25%','逐对解码并检查图像、标签尺寸','64×64 同尺寸，标签只含 0/1','阻止错配标签进入像素监督'],['移除 48 对 · 5.06%','联合摘要分组，保留最小编号','分母为尺寸检查后的 948 对','避免重复曝光及跨集合泄漏']];","      reasons.forEach(([title,...notes],index)=\u003e{","        const x=314+283*index;","        wire([[x+123,131],[x+123,185]],'merge');","        box(x,186,246,121,'merge',7);","        text(x+123,211,title,'label');","        notes.forEach((s,k)=\u003etext(x+123,239+k*23,s,'small'));","      });","      text(155,187,'独立样本留存','label');","      box(48,205,214,18,'quiet',3);","      box(48,205,214*900/960,18,'k',3);","      text(155,249,'900 / 960 = 93.75%','code');"]},{"id":"impl-objective","title":"objective · 逐像素归约","detail":"随包模块的计算或绘图代码，行号对应下列文件摘要。","file":"assets/figures/segmentation.js","lines":[222,230],"sha256":"3ca9315ea7a67947e8053561e647b8c26f9a74b65c80dfa5ab25e389bc98d98c","excerpt":["    function objective(p) {","      const {text,grid,op,wire,region}=p;","      const sample=+state.pixel;","      const logits=[[2,.1],[.3,1.2],[1.1,.8],[.1,1.8]];","      const labels=[0,1,1,0];","      const values=logits.map((row,n)=\u003e{","        const ex=row.map(v=\u003eMath.exp(v-Math.max(...row))), prob=ex.map(x=\u003ex/sum(ex));","        return {prob,loss:-Math.log(prob[labels[n]]),prediction:row[1]\u003erow[0]?1:0};","      });"]},{"id":"dataset","title":"合成数据设定","detail":"候选 960 对，先检查尺寸和标签，再去重和按场景划分。数量用于筛选计数回归。"},{"id":"net","title":"网络结构配置","detail":"NCHW 布局。卷积核按输出通道、输入通道、高、宽存储。单级编码和解码各保留 64 × 64 的高分辨率特征。"},{"id":"train","title":"训练预算配置","detail":"单卡批量 8，无梯度累积，训练集每轮只遍历一次。验证指标在全部验证图像上汇总。"},{"id":"calc","title":"手工复算","detail":"局部数值来自固定输入。逐项相乘并求和，再加偏置和执行 ReLU。"}],"views":[{"id":"data","title":"数据与筛选","summary":"跟随一对灰度图和像素标签，从原始候选走到模型输入。点选两个排除分支可以查看判定方法。","focus":"unique","nodes":[{"id":"raw","title":"图像与标签","at":[0,0],"shape":"960 对","kind":"input","note":"用同一随机种子构造几何形状图及其前景掩码。样本单位为一对图与标签。","source":"dataset","facts":[["来源","合成测试数据，单通道图像，二分类像素标签。"],["计数","候选对数与独立样本数分别统计。"]]},{"id":"valid","title":"尺寸与标签检查","at":[1,0],"shape":"948 对","kind":"op","note":"先验证能否解码、尺寸是否匹配，再检查前景掩码的取值。","source":"dataset","facts":[["标准","图和标签都为 64 × 64，标签值只允许 0 或 1。"],["做法","逐对读取后做像素取值检查，登记首个排除原因。"],["原因","避免错配或非法类别进入逐像素交叉熵。"]]},{"id":"bad","title":"排除错配","at":[1,1],"shape":"12 对","kind":"output","note":"这 12 对的标签尺寸与图像不同，排除后再开始去重。","source":"dataset"},{"id":"unique","title":"去重","at":[2,0],"shape":"900 对","kind":"op","note":"比较解码图像和标签的联合内容摘要，同一内容只保留一个样本。","source":"dataset","formula":"960 − 12 − 48 = 900","facts":[["标准","两张解码数组均相同才视为重复。"],["做法","按内容摘要分组，同组保留最小样本编号。"],["原因","避免重复曝光以及训练、验证之间的内容泄漏。"]]},{"id":"dupe","title":"排除重复","at":[2,1],"shape":"48 对","kind":"output","note":"按有效候选计数。重复率为 48 / 948，约 5.06%。","source":"dataset"},{"id":"split","title":"按场景划分","at":[3,0],"shape":"800 训练 / 100 验证","kind":"op","note":"同一合成场景的不同版本进入同一集合。先固定划分，再对训练集做在线增强。","source":"dataset","facts":[["例子","训练样本 S042 保持图像和标签的空间对应。"],["计数","800 + 100 = 900 个独立样本。"]]},{"id":"aug","title":"同步增强","at":[4,0],"shape":"800 对 / 轮","kind":"op","note":"以 0.5 概率一起水平翻转图像和标签。增强不增加独立样本数。","source":"dataset","modes":["train"]},{"id":"eval","title":"验证预处理","at":[4,0],"shape":"100 对","kind":"op","note":"沿固定顺序读取验证样本，保留原始像素位置。","source":"dataset","modes":["infer"]},{"id":"batch","title":"归一化与组批","at":[4,1],"shape":"B × 1 × 64 × 64","kind":"output","note":"图像除以 255，标签保持整数类别，按 NCHW 排列图像。","source":"dataset","formula":"X = float(image) / 255","jump":"network/x"}],"edges":[{"from":"raw","to":"valid","kind":"flow"},{"from":"valid","to":"unique","kind":"flow"},{"from":"unique","to":"split","kind":"flow"},{"from":"valid","to":"bad","kind":"flow"},{"from":"unique","to":"dupe","kind":"flow"},{"from":"split","to":"aug","kind":"flow"},{"from":"aug","to":"batch","kind":"flow"},{"from":"split","to":"eval","kind":"flow"},{"from":"eval","to":"batch","kind":"flow"}]},{"id":"network","title":"网络架构","summary":"编码器保留细节，低分辨率分支扩大感受野。两路在同一空间网格上按通道拼接。","focus":"concat","nodes":[{"id":"x","title":"灰度输入 X","at":[0,0],"shape":"B × 1 × 64 × 64","kind":"input","note":"B 表示批内图像数。训练和预测都使用归一化的灰度图。","source":"net","jump":"data/batch"},{"id":"encoder","title":"编码卷积 E","at":[1,0],"shape":"B × 8 × 64 × 64","kind":"op","note":"3×3 卷积，步长 1，补边 1。ReLU 输出同时送往跳连和下采样。","source":"net","formula":"E = ReLU(Conv₃ₓ₃(X))","jump":"kernel/product","facts":[["卷积权重","8 × 1 × 3 × 3，另有 8 个偏置。"]]},{"id":"down","title":"最大池化","at":[1,1],"shape":"B × 8 × 32 × 32","kind":"op","note":"每个 2×2 区域保留最大值，步长为 2。","source":"net"},{"id":"mid","title":"低分辨率卷积","at":[2,1],"shape":"B × 16 × 32 × 32","kind":"op","note":"3×3 卷积将 8 通道投影为 16 通道，之后接 ReLU。","source":"net"},{"id":"up","title":"最近邻上采样 U","at":[3,1],"shape":"B × 16 × 64 × 64","kind":"op","note":"空间边长放大两倍，16 个通道各自插值。","source":"net"},{"id":"concat","title":"跳连拼接","at":[3,0],"shape":"B × 24 × 64 × 64","kind":"merge","note":"编码器保留原始分辨率，深分支补充更大范围的信息。两路对准后可以把每个像素的特征并排交给解码器。","source":"net","formula":"C = cat([E, U], dim=1)","facts":[["空间对齐","E 和 U 都是 64 × 64。"],["通道顺序","前 8 维来自 E，后 16 维来自 U，合计 24 维。"]]},{"id":"decode","title":"解码卷积","at":[4,0],"shape":"B × 8 × 64 × 64","kind":"op","note":"3×3 卷积混合全部 24 个通道并接 ReLU。","source":"net"},{"id":"logits","title":"像素分类头","at":[5,0],"shape":"B × 2 × 64 × 64","kind":"op","note":"1×1 卷积输出各像素的背景与前景 logits。","source":"net"},{"id":"label","title":"目标掩码 Y","at":[4,1],"shape":"B × 64 × 64","kind":"input","note":"标签是 0 或 1 的整数，训练时直接传给交叉熵。","source":"dataset","modes":["train"]},{"id":"loss","title":"像素交叉熵","at":[5,1],"shape":"标量","kind":"output","note":"对全部批次和像素取均值。每个像素只监督一个类别。","source":"train","modes":["train"],"jump":"update/loss"},{"id":"predict","title":"像素类别","at":[5,1],"shape":"B × 64 × 64","kind":"output","note":"沿类别轴取最大值所在位置，得到与输入图同尺寸的预测。","source":"net","formula":"ŷ = argmax(logits, dim=1)","modes":["infer"],"jump":"validation/pred"}],"edges":[{"from":"x","to":"encoder","kind":"flow"},{"from":"encoder","to":"down","kind":"flow"},{"from":"down","to":"mid","kind":"flow"},{"from":"mid","to":"up","kind":"flow"},{"from":"up","to":"concat","kind":"flow"},{"from":"concat","to":"decode","kind":"flow"},{"from":"decode","to":"logits","kind":"flow"},{"from":"encoder","to":"concat","kind":"skip"},{"from":"label","to":"loss","kind":"condition"},{"from":"logits","to":"loss","kind":"flow"},{"from":"logits","to":"predict","kind":"flow"}]},{"id":"kernel","title":"卷积算子","summary":"固定一个内部像素和一个输出通道。按行查看 3×3 窗口怎样产生一个输出值。","focus":"product","nodes":[{"id":"window","title":"局部窗口 Xᵢⱼ","at":[0,0],"shape":"1 × 3 × 3","kind":"input","note":"用同一通道内相邻九个像素计算这个输出位置。","source":"calc","formula":"[0  1  1]\n[0  0  1]\n[0  1  1]"},{"id":"weight","title":"固定卷积核 K","at":[0,1],"shape":"1 × 3 × 3","kind":"weight","note":"取 8 个输出通道中的一个。核对齐后逐元素相乘。","source":"calc","formula":"[−1  0  1]\n[−2  0  2]\n[−1  0  1]"},{"id":"product","title":"逐项相乘","at":[1,0],"shape":"3 × 3","kind":"merge","note":"切换下表中的行，检查单行对输出的贡献。","source":"calc","formula":"P = Xᵢⱼ ⊙ K","matrix":{"columns":["左","中","右","行和"],"rows":[{"label":"上行","values":[0,0,1,1],"note":"0 × (−1) + 1 × 0 + 1 × 1 = 1"},{"label":"中行","values":[0,0,2,2],"note":"0 × (−2) + 0 × 0 + 1 × 2 = 2"},{"label":"下行","values":[0,0,1,1],"note":"0 × (−1) + 1 × 0 + 1 × 1 = 1"}]}},{"id":"sum","title":"求和","at":[2,0],"shape":"4","kind":"op","note":"把三个行和累加。","source":"calc","formula":"1 + 2 + 1 = 4"},{"id":"bias","title":"通道偏置","at":[3,1],"shape":"−1","kind":"weight","note":"同一输出通道的空间位置共用一个偏置。","source":"calc"},{"id":"add","title":"加偏置","at":[3,0],"shape":"3","kind":"merge","note":"偏置位于激活之前。","source":"calc","formula":"4 + (−1) = 3"},{"id":"relu","title":"ReLU","at":[4,0],"shape":"E[b,c,i,j] = 3","kind":"output","note":"将负值截到零。在所有像素和通道上重复相同操作得到 E。","source":"calc","formula":"max(0, 3) = 3","jump":"network/encoder"}],"edges":[{"from":"window","to":"product","kind":"flow"},{"from":"product","to":"sum","kind":"flow"},{"from":"sum","to":"add","kind":"flow"},{"from":"add","to":"relu","kind":"flow"},{"from":"weight","to":"product","kind":"condition","via":[[1,1]]},{"from":"bias","to":"add","kind":"condition"}]},{"id":"update","title":"训练与轮次","summary":"按固定训练池和无放回抽样配置，跟踪一个 batch 到一次参数更新。","focus":"step","nodes":[{"id":"loss","title":"像素交叉熵","at":[0,0],"shape":"标量","kind":"input","note":"先对类别做 log-softmax，再取每个目标类别的负对数概率并平均。","source":"train","formula":"L = −mean(log p[Y])","jump":"network/loss"},{"id":"grad","title":"梯度反传","at":[1,0],"shape":"∂L / ∂θ","kind":"op","note":"来自跳连与池化分支的梯度在编码器汇合。","source":"train"},{"id":"step","title":"Adam 更新","at":[2,0],"shape":"每轮 100 次","kind":"state","note":"单卡、每批 8 个样本，累计 1 个微批后更新。设定训练 5 轮。","source":"train","formula":"800 / 8 = 100 次更新 / 轮","facts":[["独立样本","每轮覆盖 800 对训练样本，验证集独立。"],["计划曝光","5 × 800 = 4,000 对次。"],["更新预算","5 × 100 = 500 步，例子未运行训练。"]]},{"id":"next","title":"下一批前向","at":[3,0],"shape":"θₜ₊₁","kind":"output","note":"下一批使用更新后的卷积权重。","source":"train","jump":"network/encoder"}],"edges":[{"from":"loss","to":"grad","kind":"flow"},{"from":"grad","to":"step","kind":"flow"},{"from":"step","to":"next","kind":"state"}],"modes":["train"]},{"id":"validation","title":"验证口径","summary":"冻结模型，汇总 100 对独立验证样本的前景计数，再计算一个全局 IoU。","focus":"iou","nodes":[{"id":"pred","title":"预测类别","at":[0,0],"shape":"B × 64 × 64","kind":"input","note":"分类头输出经 argmax 得到前景区域。","source":"net","jump":"network/predict"},{"id":"truth","title":"验证标签","at":[0,1],"shape":"B × 64 × 64","kind":"input","note":"仅用于核算指标，不作为预测时的模型输入。","source":"dataset"},{"id":"count","title":"像素计数","at":[1,0],"shape":"TP / FP / FN","kind":"merge","note":"累加全验证集的前景真阳性、假阳性和假阴性像素数。","source":"train"},{"id":"iou","title":"前景 IoU","at":[2,0],"shape":"一个比值","kind":"output","note":"分母为零时记录未定义。全验证集分数未采集。","source":"train","formula":"IoU = TP / (TP + FP + FN)"}],"edges":[{"from":"pred","to":"count","kind":"flow"},{"from":"count","to":"iou","kind":"flow"},{"from":"truth","to":"count","kind":"condition","via":[[1,1]]}],"modes":["infer"]}],"review":{"entry":"segmentation.js / page(panel, state)","revision":"SHA-256 3ca9315ea7a6","scope":"合成回归输入 · 结构核对与局部运算"},"atlas":{"sourceBySheet":{"unet":"impl-unet","kernel":"impl-kernel","data":"impl-data","objective":"impl-objective"},"renderer":"segmentation","image":[[0,0,1,1,1],[0,0,1,1,0],[0,0,0,1,0],[0,0,1,1,0],[0,1,1,0,0]],"kernel":[[-1,0,1],[-2,0,2],[-1,0,1]],"bias":-1}}</script>
+<script>
+'use strict';
+const el = id => document.getElementById(id);
+const model = JSON.parse(el('guide-data').textContent);
+const svgNS = 'http://www.w3.org/2000/svg';
+const palette = {
+  input: ['输入','#e9f2fa','#5585aa'], op:['计算','#ffffff','#8aa4b2'],
+  weight:['参数','#fff5df','#b88635'], state:['状态','#f1ebfc','#8a72b7'],
+  merge:['合流','#fff0e7','#be794b'], output:['输出','#e5f4ed','#48856b'],
+};
+const lines = {
+  flow:['前向','#4b6374',''], skip:['跳连','#a06435','6 4'],
+  condition:['条件','#7356a0','4 3'], state:['状态传递','#166e64','8 3'],
+};
+const sources = new Map(model.sources.map(s => [s.id,s]));
+let current;
+let nodes;
+let edges;
+let view;
+
+function element(tag, text) {
+  const item = document.createElement(tag);
+  if (text !== undefined) item.textContent = text;
+  return item;
+}
+function svg(tag, attrs, value) {
+  const item = document.createElementNS(svgNS,tag);
+  for (const [key,v] of Object.entries(attrs)) item.setAttribute(key,v);
+  if (value !== undefined) item.textContent = value;
+  return item;
+}
+function selectButton(name, selected, handler) {
+  const button = element('button',name);
+  button.type = 'button';
+  if (selected !== null) button.setAttribute('aria-pressed',String(selected));
+  button.addEventListener('click',handler);
+  return button;
+}
+function enabled(item, mode) {
+  return !item.modes || item.modes.includes(mode);
+}
+function resolve(state) {
+  const mode = model.modes.find(m => m.id === state.mode) || model.modes[0];
+  const views = model.views.filter(v => enabled(v,mode.id));
+  const page = views.find(v => v.id === state.view) || views[0];
+  const active = page.nodes.filter(n => enabled(n,mode.id));
+  const original = page.nodes.find(n => n.id === state.node);
+  const matched = original?.compare && active.find(n => n.compare === original.compare);
+  const node = active.find(n => n.id === state.node) || matched || active.find(n => n.id === page.focus) || active[0];
+  const row = Number(state.row);
+  return {mode:mode.id,view:page.id,node:node.id,trace:state.trace === '1' ? '1' : '0',
+          row:node.matrix && Number.isInteger(row) && row >= 0 && row < node.matrix.rows.length ? row : 0};
+}
+function go(update) {
+  const keepRow = update.mode && enabled(view,update.mode);
+  const next = resolve({...current,row:0,...update});
+  if (keepRow) {
+    const from = view.nodes.find(n=>n.id===current.node);
+    const to = view.nodes.find(n=>n.id===next.node);
+    if (from===to || (from.compare && from.compare===to.compare)) {
+      const rowName = from.matrix?.rows[current.row].label;
+      const rowIndex = to.matrix?.rows.findIndex(row=>row.label===rowName);
+      if (rowIndex >= 0) next.row = rowIndex;
+    }
+  }
+  const saved = model.atlas ? Object.fromEntries(new URLSearchParams(location.hash.slice(1))) : {};
+  const hash = new URLSearchParams({...saved, ...next}).toString();
+  if (location.hash.slice(1) !== hash) location.hash = hash;
+}
+function ancestors(id) {
+  const seen = new Set([id]);
+  for (const key of seen) {
+    for (const edge of edges) if (edge.to === key) seen.add(edge.from);
+  }
+  return seen;
+}
+function draw(node) {
+  const focus = current.trace === '1' ? ancestors(node.id) : null;
+  const measure = document.createElement('canvas').getContext('2d');
+  function width(str,font) {
+    measure.font = font;
+    return Math.ceil(measure.measureText(str).width);
+  }
+  const tileW = Math.max(162,...nodes.map(n => Math.max(
+    width(n.title,'650 15px system-ui') + 26,
+    width(n.shape,'13px monospace') + 26,
+    n.weight ? width(n.weight,'12px system-ui') + 78 : 0)));
+  const tileH = 84;
+  const xGap = tileW+44, yGap = 134;
+  const pad = 25;
+  const point = ([c,r]) => [pad+tileW/2+c*xGap,pad+tileH/2+r*yGap];
+  const centers = new Map(nodes.map(n => [n.id,point(n.at)]));
+  const all = [...centers.values(),...edges.flatMap(e => (e.via||[]).map(point))];
+  const w = Math.ceil(Math.max(...all.map(pos => pos[0]))+tileW/2+pad);
+  const h = Math.ceil(Math.max(...all.map(pos => pos[1]))+tileH/2+pad);
+  const picture = svg('svg',{xmlns:svgNS,width:w,height:h,viewBox:[0,0,w,h].join(' '),
+                  role:'group','aria-label':view.title});
+  const defs = svg('defs',{});
+  const legend = el('legend');
+  legend.replaceChildren();
+  for (const key of new Set(edges.map(e => e.kind || 'flow'))) {
+    const [label,color,dash] = lines[key];
+    const mark = svg('marker',{id:'arrow-'+key,viewBox:'0 0 10 10',refX:9,refY:5,
+                               markerWidth:8,markerHeight:8,orient:'auto',markerUnits:'userSpaceOnUse'});
+    mark.append(svg('path',{d:'M0 0L10 5L0 10Z',fill:color}));
+    defs.append(mark);
+    const item = element('span');
+    item.className = 'key';
+    const swatch = element('i');
+    swatch.style.borderColor = color;
+    if (dash) swatch.style.borderTopStyle = 'dashed';
+    item.append(swatch,label);
+    legend.append(item);
+  }
+  picture.append(defs);
+  function port([x,y],[toX,toY]) {
+    const dx = toX-x, dy = toY-y;
+    const scale = Math.max(Math.abs(dx)/(tileW/2+2),Math.abs(dy)/(tileH/2+2));
+    return [x+dx/scale,y+dy/scale];
+  }
+  for (const edge of edges) {
+    const type = edge.kind || 'flow';
+    const [,color,dash] = lines[type];
+    const path = [centers.get(edge.from),...(edge.via||[]).map(point),centers.get(edge.to)];
+    const start = port(path[0],path[1]), end = port(path.at(-1),path.at(-2));
+    const points = [start,...path.slice(1,-1),end];
+    const wire = svg('path',{class:'wire',d:'M'+points.map(pair => pair.join(',')).join(' L'),
+          stroke:color,'stroke-dasharray':dash||'none','marker-end':'url(#arrow-'+type+')',
+          'data-from':edge.from,'data-to':edge.to});
+    if (focus && !focus.has(edge.to)) wire.classList.add('muted');
+    picture.append(wire);
+  }
+  for (const item of nodes) {
+    const [cx,cy] = centers.get(item.id);
+    const left = cx-tileW/2, top = cy-tileH/2;
+    const kind = item.kind || 'op';
+    const [label,fill,stroke] = palette[kind];
+    const selected = item.id === node.id;
+    const shared = item.weight && node.weight === item.weight;
+    const group = svg('g',{class:'vertex',role:'button',tabindex:0,'aria-pressed':selected,'data-node':item.id,
+        transform:'translate('+left+' '+top+')','aria-label':[item.title,item.shape,label].join('，')});
+    if (focus && !focus.has(item.id)) group.classList.add('muted');
+    group.append(svg('rect',{class:'halo',x:-4,y:-4,rx:12,width:tileW+8,height:tileH+8,
+          stroke:'none',fill:selected?'#bfddd5':'transparent'}));
+    group.append(svg('rect',{class:'box',width:tileW,height:tileH,rx:9,fill,stroke,
+          'stroke-dasharray':shared && !selected ? '5 3' : 'none'}));
+    group.append(svg('text',{x:13,y:20,class:'type'},label));
+    if (item.weight || item.jump) {
+      const hint = item.weight || '可展开';
+      group.append(svg('text',{x:tileW-13,y:20,class:'ident','text-anchor':'end'},hint));
+    }
+    group.append(svg('text',{x:13,y:44},item.title),svg('text',{x:13,y:67,class:'shape'},item.shape));
+    group.addEventListener('click',()=>go({node:item.id}));
+    group.addEventListener('keydown',event=>{
+      if (event.key==='Enter' || event.key===' ') {
+        event.preventDefault();
+        go({node:item.id});
+      }
+    });
+    picture.append(group);
+  }
+  const canvas = el('canvas');
+  canvas.replaceChildren(picture);
+  const chosen = picture.querySelector('[aria-pressed=true]');
+  const box = chosen.getBoundingClientRect(), frame = canvas.getBoundingClientRect();
+  if (box.left < frame.left || box.right > frame.right) canvas.scrollLeft += box.left-frame.left-(frame.width-box.width)/2;
+  if (box.top < frame.top || box.bottom > frame.bottom) canvas.scrollTop += box.top-frame.top-(frame.height-box.height)/2;
+  el('guide').textContent = focus ? '保留所选节点及其全部上游' : '点选图中节点，查看输入、输出与依据';
+}
+function showMatrix(node) {
+  const panel = el('matrix');
+  panel.replaceChildren();
+  panel.hidden = !node.matrix;
+  el('matrix-note').textContent = '';
+  if (!node.matrix) return;
+  const table = element('table');
+  const head = table.createTHead().insertRow();
+  for (const title of ['选择行',...node.matrix.columns]) head.append(element('th',title));
+  const body = table.createTBody();
+  node.matrix.rows.forEach((row,index) => {
+    const tr = body.insertRow();
+    const th = element('th');
+    const button = selectButton(row.label,current.row===index,()=>go({row:index}));
+    button.dataset.row = index;
+    th.append(button);
+    tr.append(th);
+    for (const value of row.values) {
+      const cell = tr.insertCell();
+      cell.textContent = value;
+      if (index === current.row) cell.className='active';
+    }
+  });
+  panel.append(table);
+  el('matrix-note').textContent = node.matrix.rows[current.row].note;
+}
+function showEvidence(target,source) {
+  target.replaceChildren();
+  target.hidden=!source?.file;
+  if (target.hidden) return;
+  const [first,last]=source.lines;
+  target.append(element('summary',source.title+' · '+source.file+'  L'+first+'–'+last));
+  if (target.id==='sheet-proof') target.append(element('p',source.detail));
+  if (source.excerpt) {
+    const width=String(last).length;
+    const rows=source.excerpt.map((line,i)=>String(i+first).padStart(width)+'  '+line);
+    target.append(element('pre',rows.join('\n')));
+  }
+  if (source.sha256) {
+    const hash=element('p','SHA-256  '+source.sha256);
+    hash.className='digest';
+    target.append(hash);
+  }
+}
+function inspect(node) {
+  const byId = id => nodes.find(n => n.id===id);
+  el('role').textContent = [palette[node.kind||'op'][0],node.shape].join('  ·  ');
+  el('name').textContent = node.title;
+  el('note').textContent = node.note;
+  el('formula').hidden = !node.formula;
+  el('formula').textContent = node.formula || '';
+  el('jump').hidden = !node.jump;
+  if (node.jump) {
+    const [page,id] = node.jump.split('/');
+    el('jump').textContent = '查看'+model.views.find(v=>v.id===page).title;
+    el('jump').onclick = () => go({view:page,node:id});
+  }
+  el('facts').replaceChildren();
+  for (const [name,text] of node.facts||[]) {
+    const row = element('div');
+    row.className='fact';
+    row.append(element('b',name),element('span',text));
+    el('facts').append(row);
+  }
+  showMatrix(node);
+  el('neighbors').replaceChildren();
+  function group(label,items) {
+    if (!items.length) return;
+    const row=element('div'), caption=element('span',label), chips=element('div');
+    row.className='row';
+    caption.className='caption';
+    chips.className='chips';
+    for (const item of items) {
+      const chip=selectButton(item.title,null,()=>go({node:item.id}));
+      chip.dataset.neighbor=item.id;
+      chips.append(chip);
+    }
+    row.append(caption,chips);
+    el('neighbors').append(row);
+  }
+  group('来自',edges.filter(e=>e.to===node.id).map(e=>byId(e.from)));
+  group('送往',edges.filter(e=>e.from===node.id).map(e=>byId(e.to)));
+  if (node.weight) group('同一权重',nodes.filter(n=>n.id!==node.id && n.weight===node.weight));
+  const source = sources.get(node.source);
+  el('source-title').textContent = source.title;
+  el('source-detail').textContent = source.detail;
+  showEvidence(el('node-proof'),source);
+}
+// 画布采用显式端口和统一坐标。各视图复用同一套色标与交互。
+const colors = {
+  base:['#edf4fa','#96b3ca','#235f8d'], q:['#e5effc','#90aed2','#255987'],
+  k:['#e0f3ef','#88bcaf','#116f64'], v:['#fff0d9','#dab374','#945c15'],
+  op:['#e8f3e8','#96bca1','#32664a'], pose:['#f1ebfa','#b7a3d4','#70559c'],
+  merge:['#fcece5','#d4a38e','#9e4932'], plain:['#fff','#b6c9d5','#405e71'],
+  quiet:['#f5f8fa','#d1dfe5','#516d7e'], dark:['#19485b','#19485b','#fff']
+};
+function makePlate(width,height,title,change) {
+  const root=svg('svg',{xmlns:svgNS,viewBox:'0 0 '+width+' '+height,class:'sheet',role:'group','aria-label':title});
+  const defs=svg('defs',{});
+  root.append(defs);
+  let parent=root;
+  function put(tag,attrs,content) {
+    const item=svg(tag,attrs,content);
+    parent.append(item);
+    return item;
+  }
+  function box(x,y,w,h,kind='plain',radius=5,extra={}) {
+    const [fill,stroke]=colors[kind];
+    return put('rect',{x,y,width:w,height:h,rx:radius,fill,stroke,class:'surface',...extra});
+  }
+  function text(x,y,value,cls='label',anchor='middle',color) {
+    const node=put('text',{x,y,class:cls,'text-anchor':anchor},value);
+    if (color) node.style.fill=color;
+  }
+  function op(x,y,w,h,name,sub='',kind='op') {
+    box(x,y,w,h,kind);
+    const cx=x+w/2,cy=y+h/2;
+    text(cx,cy+(sub?-3:5),name,'label','middle',colors[kind][2]);
+    if (sub) text(cx,cy+14,sub,'small','middle',kind==='dark'?'#e1f4f3':null);
+  }
+  function linear(x,y,w,name,shape,kind='base') {
+    const [fill,stroke,ink]=colors[kind];
+    put('path',{d:'M'+x+' '+y+' h'+w+' l-11 45 h-'+(w-22)+' Z',class:'surface',fill,stroke});
+    text(x+w/2,y+18,name,'label','middle',ink);
+    text(x+w/2,y+35,shape,'code');
+  }
+  function wire(points,kind='plain',arrow=true,dash=false) {
+    const color=colors[kind][2],id='arrow-'+kind;
+    if (!defs.querySelector('#'+id)) {
+      const marker=svg('marker',{id,viewBox:'0 0 9 8',refX:8.4,refY:4,markerWidth:8,markerHeight:8,
+                      markerUnits:'userSpaceOnUse',orient:'auto'});
+      marker.append(svg('path',{d:'M0 0 L9 4 L0 8Z',fill:color}));
+      defs.append(marker);
+    }
+    const d='M'+points.map(pair=>pair.join(' ')).join(' L');
+    put('path',{d,stroke:color,class:'edge','stroke-dasharray':dash?'5 4':'none',
+          'marker-end':arrow?'url(#'+id+')':'none'});
+  }
+  function dot(x,y,kind='plain') {
+    put('circle',{cx:x,cy:y,r:3.1,fill:colors[kind][2]});
+  }
+  function join(x,y,symbol,kind='merge') {
+    const [fill,stroke,ink]=colors[kind];
+    put('circle',{cx:x,cy:y,r:15,fill,stroke,'stroke-width':1.4});
+    text(x,y+5.5,symbol,'heading','middle',ink);
+  }
+  function region(x,y,w,h,name,detail='') {
+    box(x,y,w,h,'quiet',8,{fill:'#f9fbfc'});
+    text(x+16,y+26,name,'heading','start');
+    if (detail) text(x+w-15,y+25,detail,'small','end');
+  }
+  function choose(key,value,name,paint,selected=false) {
+    const outer=parent;
+    parent=put('g',{class:'hot',tabindex:0,role:'button','data-pick':key,'data-value':value,
+                    'aria-label':name,'aria-pressed':selected});
+    parent.addEventListener('click',()=>change(key,value));
+    parent.addEventListener('keydown',event=>{
+      if (event.key==='Enter' || event.key===' ') {
+        event.preventDefault();
+        change(key,value);
+      }
+    });
+    paint();
+    parent=outer;
+  }
+  function grid(x,y,rows,cellW,cellH,options={}) {
+    const {kind='base',active=-1,column=-1,chooseRow='',caption='',heat=false,shade=false}=options;
+    const [fill,stroke,ink]=colors[kind];
+    const span=cellW*rows[0].length;
+    if (caption) text(x+span/2,y-12,caption,'label','middle',ink);
+    rows.forEach((values,i)=>{
+      const paint=()=>{
+        values.forEach((value,j)=>{
+          const lit=i===active || j===column;
+          const blank=value===null;
+          const color=blank?'#f0f3f5':lit?fill:'#ffffff';
+          box(x+j*cellW,y+i*cellH,cellW,cellH,'plain',0,{fill:color,stroke:lit?stroke:'#cfdee6','stroke-width':.8});
+          if (heat && !blank && value>0) {
+            put('rect',{x:x+j*cellW+1,y:y+i*cellH+1,width:cellW-2,height:cellH-2,fill:ink,opacity:.4*value});
+          }
+          if (shade && !blank) {
+            const tone=Number(value)>=0?ink:'#a83a3f';
+            put('rect',{x:x+j*cellW+1,y:y+i*cellH+1,width:cellW-2,height:cellH-2,fill:tone,opacity:Math.min(.35,Math.abs(value)*.22)});
+          }
+          const formatted=blank?'×':typeof value==='number'?fixed(value):String(value);
+          if (formatted!=='') text(x+(j+.5)*cellW,y+(i+.5)*cellH+4,formatted,'number','middle',blank?'#8b9ca8':lit?ink:'#274458');
+        });
+        if (i===active) box(x,y+i*cellH,span,cellH,'plain',1,{stroke:ink,fill:'none','stroke-width':1.7,'pointer-events':'none'});
+      };
+      if (chooseRow) choose(chooseRow,i,(caption || '矩阵')+' · 行 '+i,paint,i===active);
+      else paint();
+    });
+  }
+  function stack(x,y,w,h,count,kind,title,sub) {
+    for(let i=count-1;i>=0;i--) {
+      const tx=x+i*5,ty=y-i*5;
+      box(tx,ty,w,h,kind,2,{fill:i===0?colors[kind][0]:'#fff'});
+    }
+    for(let i=1;i<5;i++) {
+      put('path',{d:'M'+(x+i*w/5)+' '+y+'v'+h+' M'+x+' '+(y+i*h/5)+'h'+w,stroke:colors[kind][1],opacity:.65,'stroke-width':.8});
+    }
+    text(x+w/2,y+h+22,title,'label');
+    text(x+w/2,y+h+40,sub,'code');
+  }
+  return {root,box,text,op,linear,wire,dot,join,region,choose,grid,stack,put};
+}
+function fixed(value,precision=2) {
+  if (Math.abs(value)<.5*10**(-precision)) return '0';
+  return Number(value.toFixed(precision)).toString().replace('-','−');
+}
+function renderSheet(params) {
+  const book=makeBook(model.atlas,params);
+  const valid=book.tabs.map(tab=>tab[0]);
+  const panel=params.sheet==='notes' || (params.view && !params.sheet) ? 'notes' :
+      valid.includes(params.sheet)?params.sheet:valid[0];
+  const detailed=panel!=='notes';
+  el('sheet').hidden=!detailed;
+  el('reference').hidden=detailed;
+  document.body.classList.toggle('atlas-page',detailed);
+  const oldActive=document.activeElement;
+  const keyboard=oldActive?.matches(':focus-visible');
+  const options=[...book.options,['scale','图幅',[['native','标准'],['fit','适合宽度'],['zoom','放大']],'native']];
+  const selected={};
+  for (const [key,,choices,initial] of options) {
+    selected[key]=choices.some(pair=>String(pair[0])===params[key]) ? params[key] : String(initial);
+  }
+  const previous=el('sheet-scroll').dataset.sheet;
+  function change(key,value) {
+    if (key==='sheet' && value==='notes') {
+      location.hash=new URLSearchParams({...selected,sheet:'notes',...book.notes(selected)});
+      return;
+    }
+    if (key==='sheet' && !detailed) selected.mode=current.mode;
+    const next={sheet:panel,...selected,[key]:value};
+    if (!detailed && selected.query!==undefined && current.row!==undefined) next.query=current.row;
+    if (book.link) Object.assign(next,book.link(key,value,panel));
+    location.hash=new URLSearchParams(next);
+  }
+  el('sheet-tabs').replaceChildren(...[...book.tabs,['notes',book.notesTitle]].map(([key,name])=>{
+    const nav=selectButton(name,key===panel,()=>change('sheet',key));
+    nav.dataset.sheet=key;
+    return nav;
+  }));
+  if (!detailed) return false;
+  el('modes').hidden=false;
+  el('sheet-controls').replaceChildren();
+  for (const [key,name,choices] of options) {
+    if (key==='mode') {
+      el('modes').replaceChildren(...choices.map(([value,title])=>selectButton(title,String(value)===selected.mode,()=>change(key,value))));
+      continue;
+    }
+    if (choices.length<2 || (key!=='scale' && !book.visible(panel,key))) continue;
+    const select=element('select');
+    select.id='pick-'+key;
+    select.setAttribute('aria-label',name);
+    select.replaceChildren(...choices.map(([value,title])=>new Option(title,value)));
+    select.value=selected[key];
+    select.addEventListener('change',()=>change(key,select.value));
+    const label=element('label',name);
+    label.append(select);
+    el('sheet-controls').append(label);
+  }
+  const pane=book.page(panel,selected);
+  const here=element('span',pane.position);
+  here.id='position';
+  el('sheet-controls').append(here);
+  const pen=makePlate(pane.width,pane.height,pane.position,change);
+  pane.draw(pen);
+  const board=el('sheet-scroll');
+  board.replaceChildren(pen.root);
+  board.dataset.scale=selected.scale;
+  board.dataset.sheet=panel;
+  if (previous!==panel) {
+    board.scrollLeft=0;
+    if (el('sheet-tabs').getBoundingClientRect().top<0) {
+      el('sheet-tabs').scrollIntoView({block:'start',behavior:'instant'});
+    }
+  }
+  el('sheet-caption').textContent=pane.caption;
+  el('sheet-credit-text').textContent=pane.evidence;
+  showEvidence(el('sheet-proof'),sources.get(pane.source ?? model.atlas.sourceBySheet?.[panel]));
+  if (keyboard) {
+    let next;
+    if (oldActive.dataset.pick) next=[...board.querySelectorAll('[data-pick]')].find(x=>x.dataset.pick===oldActive.dataset.pick && x.dataset.value===oldActive.dataset.value);
+    else if (oldActive.dataset.sheet) next=el('sheet-tabs').querySelector('[aria-pressed=true]');
+    else if (oldActive.id) next=el(oldActive.id);
+    else next=el('modes').querySelector('[aria-pressed=true]');
+    if (!next) next=el('sheet-tabs').querySelector('[aria-pressed=true]');
+    if (next) next.focus({preventScroll:true});
+  }
+  return true;
+}
+
+function render() {
+  if (model.atlas) {
+    el('sheet-tabs').hidden=false;
+    if (renderSheet(Object.fromEntries(new URLSearchParams(location.hash.slice(1))))) return;
+  }
+  const previous = current;
+  const focused = document.activeElement;
+  const keyboard = focused?.matches(':focus-visible');
+  const focusArea = focused?.closest('[id]')?.id;
+  current = resolve(Object.fromEntries(new URLSearchParams(location.hash.slice(1))));
+  const visible = model.views.filter(v=>enabled(v,current.mode));
+  view = visible.find(v=>v.id===current.view);
+  nodes = view.nodes.filter(n=>enabled(n,current.mode));
+  const ids = new Set(nodes.map(n=>n.id));
+  edges = view.edges.filter(e=>enabled(e,current.mode) && ids.has(e.from) && ids.has(e.to));
+  const selected = nodes.find(n=>n.id===current.node);
+  el('modes').hidden = model.modes.length===1;
+  el('modes').replaceChildren(...model.modes.map(m=>selectButton(m.title,current.mode===m.id,()=>go({mode:m.id}))));
+  el('views').replaceChildren(...visible.map(v=>selectButton(v.title,v.id===current.view,()=>go({view:v.id,node:v.focus||''}))));
+  el('views').hidden = visible.length === 1;
+  el('description').textContent = view.summary;
+  el('locator').replaceChildren(...nodes.map(n=>new Option(n.title,n.id)));
+  el('locator').value = selected.id;
+  el('trace').setAttribute('aria-pressed',String(current.trace==='1'));
+  if (previous?.view!==current.view) {
+    el('canvas').scrollLeft = 0;
+    el('canvas').scrollTop = 0;
+  }
+  draw(selected);
+  inspect(selected);
+  if (keyboard) {
+    const focus = ['modes','views','canvas','matrix'].includes(focusArea)
+      ? el(focusArea).querySelector('[aria-pressed=true]') : null;
+    if (focus) focus.focus({preventScroll:true});
+    else if (['neighbors','jump'].includes(focusArea)) el('locator').focus({preventScroll:true});
+  }
+}
+</script>
+<script id="guide-artwork">// 一次空间降采样的编码器–解码器。通道数、步幅和中间结果在各图中显式标注。
+function makeBook(spec,params) {
+  const train=params.mode!=='infer';
+  const steps=[
+    ['encoder','编码卷积',1,8,3,64],['down','最大池化'],['mid','低分辨率卷积',8,16,3,32],
+    ['up','最近邻上采样'],['concat','跳连拼接'],['decode','解码卷积',24,8,3,64],
+    ['logits','像素分类头',8,2,1,64],[train?'loss':'predict',train?'交叉熵':'像素类别']
+  ];
+  const tabs=[['unet','整网与逐层'],['kernel','卷积逐项'],['data','数据与筛选'],['objective',train?'损失与更新':'验证与读出']];
+  const entries=[0,1,2].map(i=>[i,i+1]);
+  const options=[
+    ['mode','运行方式',model.modes.map(m=>[m.id,m.title]),'train'],
+    ['layer','展开层',steps.map(([key,name],i)=>[key,'L'+(i+1)+' · '+name]),'encoder'],
+    ['rowAt','输出行',entries,1],['colAt','输出列',entries,1],
+    ['flip','同步水平翻转',[['yes','执行'],['no','跳过']],'yes'],
+    ['pixel','选中像素',[[0,'左上'],[1,'右上'],[2,'左下'],[3,'右下']],1]
+  ];
+  function visible(panel,key) {
+    return panel==='unet' ? key==='layer' : panel==='kernel' ? ['rowAt','colAt'].includes(key) :
+           panel==='data' ? key==='flip'&&train : key==='pixel';
+  }
+  function page(panel,state) {
+    const layer=steps.find(s=>s[0]===state.layer);
+    const index=steps.indexOf(layer);
+    const [id,name,cin,cout,kernel,side]=layer;
+    const r=+state.rowAt,c=+state.colAt;
+    const {image,kernel:kernelWeights,bias}=spec;
+    const flipped=train && state.flip==='yes';
+    const crop=(a,b)=>image.slice(a,a+3).map(row=>row.slice(b,b+3));
+    const multiply=(a,b)=>crop(a,b).map((row,y)=>row.map((v,x)=>v*kernelWeights[y][x]));
+    const sum=values=>values.reduce((total,v)=>total+v,0);
+    const totals=multiply(r,c).map(sum);
+    const pre=sum(totals)+bias;
+    const result=[0,1,2].map(a=>[0,1,2].map(b=>Math.max(0,sum(multiply(a,b).flat())+bias)));
+    const evidence='单级 U-Net 分割路径 · 轴序 NCHW。3×3 卷积使用步长 1、补边 1，带偏置。卷积核按 [Cout,Cin,Kh,Kw] 存储。\n'+
+      '编码、瓶颈、解码、分类头依次有 80、1,168、1,736、18 个参数，合计 3,002。池化、拼接和上采样均没有参数。\n'+
+      '筛选统计和像素为合成回归输入。卷积窗口仅展示原图内部的一个 5×5 区域。分类切片单独验证归约，训练预算按配置推算。';
+    function network(p) {
+      const {region,box,text,op,stack,wire,dot,choose}=p;
+      region(14,12,1172,465,'单级 U 形网络 · 选择任意一层','虚线为高分辨率跳连 · 张量标签采用 C × H × W');
+      function stage(x,y,w,h,num,desc,kind='base') {
+        const [key,label]=steps[num-1];
+        choose('layer',key,label,()=>op(x,y,w,h,'L'+num+'  '+label,desc,key===id?'dark':kind),key===id);
+      }
+      stack(42,107,74,74,1,'base','灰度输入','1×64×64');
+      wire([[116,144],[149,144]]);
+      stage(150,118,143,52,1,'3×3 · 1 → 8');
+      wire([[293,144],[326,144]]);
+      stack(327,107,74,74,3,'q','特征 E','8×64×64');
+      wire([[411,144],[754,144]],'merge',true,true);
+      text(585,132,'E 的 8 个通道原样保留','label','middle',colors.merge[2]);
+      dot(435,144,'merge');
+      wire([[435,144],[435,249],[263,249],[263,286]],'q');
+      stage(193,287,140,52,2,'2×2 · stride 2','op');
+      wire([[333,313],[373,313]]);
+      stack(374,290,47,47,3,'q','下采样','8×32×32');
+      wire([[431,313],[470,313]]);
+      stage(471,287,169,52,3,'3×3 · 8 → 16');
+      wire([[640,313],[675,313]]);
+      stack(676,290,47,47,5,'k','瓶颈特征','16×32×32');
+      wire([[743,313],[777,313]]);
+      stage(778,287,146,52,4,'H、W 各 × 2','op');
+      wire([[851,287],[851,243],[829,243],[829,171]],'k');
+      text(835,232,'U · 16×64×64','code','start');
+      stage(755,118,149,52,5,'8 + 16 = 24','merge');
+      wire([[904,144],[950,144]]);
+      stack(951,107,74,74,5,'pose','拼接 C','24×64×64');
+      wire([[1045,144],[1082,144],[1082,234]]);
+      stage(1003,235,158,50,6,'3×3 · 24 → 8');
+      wire([[1082,285],[1082,317]]);
+      stage(1003,318,158,50,7,'1×1 · 8 → 2');
+      wire([[1082,368],[1082,412],[923,412]]);
+      stage(762,387,160,50,8,train?'全像素均值':'沿类别轴 argmax','k');
+      if (train) {
+        op(433,398,211,37,'整数标签 Y · 64×64','','pose');
+        wire([[644,416],[761,416]],'pose',true,true);
+      }
+      text(41,450,'图中空间深度用叠片示意，真实通道数见各张量标注。','small','start');
+      region(14,491,1172,342,'L'+(index+1)+' · '+name+' 内部',cin?'每个输出通道独立有一个卷积核和一个偏置':'按真实输入与输出轴展开');
+      if (cin) {
+        const term=kernel*kernel*cin;
+        const params=(term+1)*cout;
+        const count=side*side*cout*term;
+        stack(56,619,64,64,3,'q','输入通道',cin+'×'+side+'×'+side);
+        wire([[130,651],[181,651]]);
+        op(182,630,144,42,'展开局部窗口',term+' 个输入值','base');
+        wire([[326,651],[364,651]]);
+        op(365,630,136,42,'逐元素乘','Cᵢₙ × K × K','op');
+        op(335,545,196,42,'卷积权重 W',cout+'×'+cin+'×'+kernel+'×'+kernel,'v');
+        wire([[433,587],[433,629]],'v');
+        wire([[501,651],[538,651]]);
+        op(539,630,121,42,'归约求和',term+' → 1','op');
+        wire([[660,651],[700,651]]);
+        p.join(716,651,'+');
+        op(665,545,102,42,'偏置 b',cout+' 维','v');
+        wire([[716,587],[716,635]],'v');
+        wire([[731,651],[781,651]]);
+        op(782,630,150,42,id==='logits'?'保留 logits':'ReLU',id==='logits'?'两个类别':'max(0, x)','op');
+        wire([[932,651],[1011,651]]);
+        stack(1012,619,64,64,4,'k','输出通道',cout+'×'+side+'×'+side);
+        text(45,773,'参数量   ('+term+' + 1) × '+cout+' = '+params.toLocaleString('en-US'),'code','start');
+        text(45,801,'每图卷积乘加   '+side+'² × '+cout+' × '+term+' = '+count.toLocaleString('en-US')+' MAC','code','start');
+        if (id==='encoder') choose('sheet','kernel','展开一个卷积窗口',()=>op(877,767,265,38,'展开 3×3 窗口与数值','','dark'));
+      } else if (id==='concat') {
+        for(const [k,x,w,kind] of [[0,61,336,'q'],[1,397,672,'k']]) {
+          const num=w/42;
+          text(x+w/2,591,k?'U · 16 个通道':'E · 8 个通道','label');
+          for(let channel=0;channel<num;channel++) {
+            box(x+42*channel,606,40,54,kind,3);
+            text(x+42*channel+20,637,channel+(k?8:0),'code');
+          }
+        }
+        wire([[229,660],[229,696],[489,696],[489,722]],'q');
+        wire([[733,660],[733,696],[643,696],[643,722]],'k');
+        op(320,723,492,58,'cat([E, U], dim=1) → 24 × 64 × 64','沿通道轴拼接 · 两路的空间索引逐点对齐','merge');
+      } else if (id==='down'||id==='up') {
+        const small=[[1,3],[0,2]];
+        const large=id==='down'?[[1,0,0,2],[0,0,1,3],[0,0,0,1],[0,0,2,0]]:[[1,1,3,3],[1,1,3,3],[0,0,2,2],[0,0,2,2]];
+        const down=id==='down';
+        p.grid(115,598,down?large:small,down?54:108,down?36:72,{kind:'q',shade:true,caption:down?'4×4 局部输入':'2×2 局部输入'});
+        wire([[331,670],[439,670]]);
+        op(440,641,300,58,down?'每个 2×2 窗口取最大值':'每个数复制到 2×2 区域',down?'步长 2 · 每通道独立':'最近邻 · 每通道独立','op');
+        wire([[740,670],[854,670]]);
+        p.grid(855,598,down?small:large,down?108:54,down?72:36,{kind:'k',shade:true,caption:down?'2×2 输出':'4×4 输出'});
+        text(594,789,down?'宽高减半，8 个通道保留。':'宽高翻倍，16 个通道保留。','label');
+      } else {
+        op(72,625,231,53,'像素 logits','[B,2,64,64]','base');
+        wire([[303,651],[410,651]]);
+        op(411,625,273,53,train?'log-softmax → 按标签取值':'argmax(dim=1)',train?'每像素负对数似然':'返回整数类别','op');
+        wire([[684,651],[774,651]]);
+        op(775,625,337,53,train?'沿 B、H、W 归约为标量':'得到同尺寸掩码',train?'每个有效像素权重相同':'[B,64,64]','k');
+        choose('sheet','objective','逐像素复算',()=>op(472,734,242,38,'逐像素复算','','dark'));
+      }
+    }
+    function convolution(p) {
+      const {text,grid,wire,join,op,region,box,choose}=p;
+      region(14,12,1172,334,'从一块输入定位一个输出像素','从 1 计数 · 点击右侧任一输出格，跟踪对应的 9 个像素');
+      grid(53,90,image,42,42,{kind:'q',shade:true,caption:'输入裁片 · 5 × 5'});
+      box(53+42*c,90+42*r,126,126,'q',2,{fill:'#337dbe14',stroke:'#245d95','stroke-width':3});
+      wire([[263,195],[333,195]],'q');
+      grid(334,132,crop(r,c),44,42,{kind:'q',shade:true,caption:'取 3×3 窗口'});
+      text(512,201,'⊙','major');
+      grid(557,132,kernelWeights,44,42,{kind:'v',shade:true,caption:'本输出通道的卷积核'});
+      wire([[689,195],[738,195]],'v');
+      op(739,166,189,57,'求和 → 加偏置 → ReLU','偏置 '+bias,'op');
+      wire([[928,195],[988,195]]);
+      text(1065,118,'内部输出 · 3 × 3','label');
+      result.forEach((row,y)=>row.forEach((value,x)=>{
+        const on=r===y && c===x;
+        choose('cell',y*3+x,'输出行 '+(y+1)+' 列 '+(x+1),()=>{
+          box(989+49*x,132+42*y,49,42,on?'dark':'op',1);
+          text(1013.5+49*x,158+42*y,value,'label','middle',on?'#fff':'#234c46');
+        },on);
+      }));
+      text(1062,286,'E['+(r+1)+','+(c+1)+'] = '+result[r][c],'code');
+      region(14,360,1172,380,'九项乘加与激活','运算采用互相关的核方向');
+      for(let row=0;row<3;row++) {
+        const y=439+78*row;
+        for(let x=0;x<3;x++) {
+          const pixel=image[r+row][c+x],k=kernelWeights[row][x];
+          op(48+156*x,y,135,47,pixel+' × ('+k+')',String(pixel*k),'q');
+          if(x<2) text(194+156*x,y+30,'+','heading');
+        }
+        wire([[495,y+24],[545,y+24]]);
+        op(546,y,94,47,'行和 '+totals[row],'','base');
+        const yy=517+24;
+        wire([[640,y+24],[674,y+24],[674,yy]],'base',false);
+      }
+      p.dot(674,541);
+      wire([[674,541],[704,541]]);
+      op(705,517,105,47,'Σ = '+sum(totals),'','op');
+      wire([[810,541],[845,541]]);
+      join(861,541,'+');
+      op(808,436,106,40,'b = '+bias,'','v');
+      wire([[861,476],[861,525]],'v');
+      wire([[876,541],[921,541]]);
+      op(922,517,189,47,'ReLU('+pre+')',String(result[r][c]),'k');
+      text(49,694,'E['+(r+1)+','+(c+1)+'] = max(0, '+totals.map(x=>'('+x+')').join(' + ')+' + ('+bias+')) = '+result[r][c],'code','start');
+    }
+    function data(p) {
+      const {text,grid,wire,op,box,region}=p;
+      region(14,12,1172,333,'从候选到独立样本','固定输入 · 串行执行，每对样本只记首个排除原因');
+      const stages=[['候选图像与标签','960 对'],['尺寸与类别有效','948 对'],['内容去重后','900 对'],['按场景划分','训练 800 · 验证 100']];
+      stages.forEach(([title,count],idx)=>{
+        const x=44+283*idx;
+        op(x,82,220,49,title,count,idx===3?'k':'base');
+        if (idx) wire([[x-63,106],[x-1,106]]);
+      });
+      const reasons=[['移除 12 对 · 1.25%','逐对解码并检查图像、标签尺寸','64×64 同尺寸，标签只含 0/1','阻止错配标签进入像素监督'],['移除 48 对 · 5.06%','联合摘要分组，保留最小编号','分母为尺寸检查后的 948 对','避免重复曝光及跨集合泄漏']];
+      reasons.forEach(([title,...notes],index)=>{
+        const x=314+283*index;
+        wire([[x+123,131],[x+123,185]],'merge');
+        box(x,186,246,121,'merge',7);
+        text(x+123,211,title,'label');
+        notes.forEach((s,k)=>text(x+123,239+k*23,s,'small'));
+      });
+      text(155,187,'独立样本留存','label');
+      box(48,205,214,18,'quiet',3);
+      box(48,205,214*900/960,18,'k',3);
+      text(155,249,'900 / 960 = 93.75%','code');
+      wire([[1003,131],[1003,167],[954,167],[954,203]],'k');
+      wire([[1003,167],[1091,167],[1091,203]],'k');
+      op(900,204,108,56,'训练池','800 对',train?'dark':'plain');
+      op(1037,204,108,56,'验证池','100 对',train?'plain':'dark');
+      text(1021,297,'同一场景留在同一集合','small');
+      region(14,360,1172,405,'同步预处理 · 一对图像与标签','5 × 5 为样本局部示意 · 图像按 NCHW 组批');
+      const mask=image.map(row=>row.map(value=>value?1:0));
+      const pixels=image.map((row,y)=>row.map((value,x)=>(value?174:24)+5*y+3*x));
+      const transform=m=>m.map(row=>flipped?row.slice().reverse():row);
+      for (const [y,src,kind,title] of [[432,pixels,'q','灰度图'],[589,mask,'k','标签']]) {
+        grid(52,y,src,39,24,{kind,shade:true,caption:title});
+        wire([[247,y+60],[300,y+60]],kind);
+        op(301,y+38,163,44,flipped?'左右翻转':'保留原坐标',train?'同一个随机决策':'验证固定预处理',kind);
+        wire([[464,y+60],[518,y+60]],kind);
+        grid(519,y,transform(src),40,24,{kind,shade:true,caption:flipped?'沿宽度反序':'列序保持'});
+        wire([[719,y+60],[769,y+60]],kind);
+        op(770,y+35,143,50,title==='灰度图'?'float / 255':'保留整数',title==='灰度图'?'归一化':'类别索引','op');
+        wire([[913,y+60],[957,y+60]],kind);
+        op(958,y+35,200,50,title==='灰度图'?'送入编码器':'送入'+(train?'损失函数':'指标统计'),title==='灰度图'?'B × 1 × 64 × 64':'B × 64 × 64',kind);
+      }
+    }
+    function objective(p) {
+      const {text,grid,op,wire,region}=p;
+      const sample=+state.pixel;
+      const logits=[[2,.1],[.3,1.2],[1.1,.8],[.1,1.8]];
+      const labels=[0,1,1,0];
+      const values=logits.map((row,n)=>{
+        const ex=row.map(v=>Math.exp(v-Math.max(...row))), prob=ex.map(x=>x/sum(ex));
+        return {prob,loss:-Math.log(prob[labels[n]]),prediction:row[1]>row[0]?1:0};
+      });
+      region(14,12,1172,365,train?'从一个像素的 logits 到交叉熵':'从 logits 到二值掩码','2 × 2 分类切片 · 点击行选择像素');
+      grid(49,105,logits,73,39,{kind:'q',active:sample,chooseRow:'pixel',caption:'背景 / 前景 logits'});
+      wire([[195,183],[261,183]]);
+      op(262,160,132,46,train?'softmax':'argmax','沿类别轴','op');
+      wire([[394,183],[454,183]]);
+      grid(455,105,values.map(v=>train?v.prob:[v.prediction]),train?74:148,39,{kind:'k',active:sample,chooseRow:'pixel',caption:train?'两类概率':'预测类别'});
+      text(651,190,train?'取':'与','label');
+      grid(692,105,labels.map(v=>[v]),79,39,{kind:'v',active:sample,chooseRow:'pixel',caption:'标签'});
+      wire([[771,183],[823,183]]);
+      op(824,160,127,46,train?'−log pᵧ':'分类计数','','op');
+      wire([[951,183],[1001,183]]);
+      const codes=values.map((v,k)=>v.prediction===labels[k]?v.prediction?'TP':'TN':v.prediction?'FP':'FN');
+      grid(1002,105,values.map((v,k)=>[train?fixed(v.loss,5):codes[k]]),129,39,{kind:'merge',active:sample,chooseRow:'pixel',caption:train?'各像素损失':'混淆类别'});
+      const value=values[sample];
+      text(45,310,train?'−log('+fixed(value.prob[labels[sample]],6)+') = '+fixed(value.loss,6):'预测 '+value.prediction+'，标签 '+labels[sample]+' · '+codes[sample],'code','start');
+      text(45,343,train?'切片均值 '+fixed(sum(values.map(v=>v.loss))/4,6)+'。完整训练时对整个批次的全部有效像素取均值。':'切片有 1 个 TP、1 个 FP、1 个 FN、1 个 TN。','small','start');
+      region(14,393,1172,215,train?'一次有效更新与总预算':'全验证集合并计数','按固定配置核算');
+      const chain=train?[['样本组批','800 / 8 = 100 批'],['反向传播','汇合跳连与池化梯度'],['Adam 更新','每批一次'],['五轮预算','500 步 · 4,000 对次']]:
+        [['固定验证集','100 对'],['累加像素计数','Σ TP · Σ FP · Σ FN'],['合并后计算','TP / (TP + FP + FN)'],['切片演算','1 / 3 ≈ 0.333']];
+      chain.forEach(([title,sub],index)=>{
+        const x=43+283*index;
+        if(index) wire([[x-61,503],[x-1,503]]);
+        op(x,477,222,52,title,sub,index===3?'k':'base');
+      });
+      text(44,573,train?'单卡，每次更新 8 对，按无放回遍历计算计划轮次。':'切片为构造例子。整体验证指标取全量计数，分母为零时记为未定义。','small','start');
+    }
+    const pages={
+      unet:[network,850,'L'+(index+1)+' · '+name,'点选上方任意一层，在下方查看内部计算、尺寸与参数量。通道数从 8 和 16 汇合为 24。'],
+      kernel:[convolution,757,'输出 ('+(r+1)+', '+(c+1)+') · '+result[r][c],'高亮框对应原图内部窗口。更换目标后，九项乘积、行和、加偏置和 ReLU 输出一起更新。'],
+      data:[data,782,train?'训练 · 800 对':'验证 · 100 对','从 960 对候选得到 900 对独立样本。同步几何变换保证同一像素的图像与标签对齐。'],
+      objective:[objective,624,train?'像素监督 · 单卡 B8':'验证 · 前景 IoU','点选矩阵行复核一个像素的预测与标签。']
+    };
+    const [draw,height,position,caption]=pages[panel];
+    return {draw,width:1200,height,position,caption,evidence};
+  }
+  function link(key,value) {
+    if (key==='mode' && ['loss','predict'].includes(params.layer)) {
+      return {layer:value==='train'?'loss':'predict'};
+    }
+    return key==='cell'?{rowAt:Math.floor(value/3),colAt:value%3}:{};
+  }
+  return {tabs,options,visible,page,link,notesTitle:'逐节点查阅',notes:s=>({view:'network',node:s.layer})};
+}
+</script>
+<script>
+document.title = model.title;
+el('title').textContent = model.title;
+el('summary').textContent = model.summary;
+if (model.review) {
+  const meta=el('review-meta');
+  for (const [key,name] of [['revision','版本'],['entry','入口'],['scope','依据']]) {
+    const field=element('span');
+    field.append(element('strong',name),model.review[key]);
+    meta.append(field);
+  }
+  meta.hidden=false;
+}
+el('locator').addEventListener('change',event=>go({node:event.target.value}));
+el('trace').addEventListener('click',()=>go({trace:current.trace==='1'?'0':'1',row:current.row}));
+window.addEventListener('hashchange',render);
+render();
+</script>
+</body>
+</html>
